@@ -1,6 +1,6 @@
-# Comfy Image Manager
+# 짤통
 
-Comfy Image Manager는 ComfyUI 결과 이미지를 빠르게 보고 분류하기 위한 Electron 기반 이미지 관리 도구입니다.
+짤통은 ComfyUI 결과 이미지를 빠르게 보고 분류하기 위한 Electron 기반 이미지 관리 도구입니다.
 
 이미지 선별, 태그 관리, 비교보기, 전체화면 보기, 프롬프트/메타데이터 확인을 중심으로 사용합니다. 생성 결과가 많을 때 빠르게 훑어보고 베스트/1군/2군/버림으로 나누는 용도에 맞춰져 있습니다.
 
@@ -73,4 +73,3 @@ npm start
 - `preload.js`: 화면과 Electron 기능을 연결하는 bridge
 - `index.html`: 실제 UI와 대부분의 화면 로직
 - `package.json`: 프로젝트 정보와 실행 스크립트
-

@@ -591,7 +591,7 @@ function createWindow() {
     height: 900,
     minWidth: 980,
     minHeight: 680,
-    title: "짤카이브",
+    title: "짤통",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,

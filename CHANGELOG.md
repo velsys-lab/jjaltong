@@ -1,6 +1,6 @@
 # Changelog
 
-Comfy Image Manager의 변경 기록입니다.
+짤통의 변경 기록입니다.
 
 ## v0.1.0
 
@@ -28,4 +28,3 @@ Comfy Image Manager의 변경 기록입니다.
 
 - 개인 이미지, 캐시, Discord webhook 주소는 저장소에 올리지 않습니다.
 - `node_modules`는 설치 결과물이므로 저장소에 올리지 않습니다.
-
