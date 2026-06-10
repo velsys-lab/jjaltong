@@ -7,6 +7,9 @@ const fss = require("fs");
 const fs = require("fs/promises");
 const path = require("path");
 
+const fixedUserDataPath = path.join(app.getPath("appData"), "jjaltong");
+app.setPath("userData", fixedUserDataPath);
+
 const imageExtensions = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
 let metadataCache = {};
 let metadataSaveTimer = null;

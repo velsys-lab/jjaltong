@@ -1388,6 +1388,21 @@
       width: 230px;
     }
 
+    .settings-row-action {
+      align-items: start;
+    }
+
+    .settings-row-description {
+      display: grid;
+      gap: 4px;
+    }
+
+    .settings-row-description span {
+      color: #7c8493;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
     .settings-actions {
       display: flex;
       justify-content: flex-end;
@@ -1477,6 +1492,10 @@
     body.dark .settings-card label,
     body.dark .settings-card p {
       color: #b8bfca;
+    }
+
+    body.dark .settings-row-description span {
+      color: #9fa8b7;
     }
 
     body.dark .settings-card input,
@@ -2811,6 +2830,14 @@
               <option value="off">꺼짐</option>
             </select>
           </div>
+          <div class="settings-row settings-row-action">
+            <div class="settings-row-description">
+              <label for="clearSavedFolderButton">저장된 폴더 초기화</label>
+              <span>앱 시작 시 자동으로 열리는 마지막 폴더 기억을 삭제합니다.</span>
+              <span>이미지 파일이나 분류 데이터는 삭제되지 않습니다.</span>
+            </div>
+            <button class="filter-button" id="clearSavedFolderButton" type="button">저장된 폴더 초기화</button>
+          </div>
           <div class="settings-row">
             <label>테마 설정</label>
             <div class="theme-mode-toggle" id="themeModeToggle">
@@ -3157,6 +3184,7 @@
     const deleteModeSelect = document.querySelector("#deleteModeSelect");
     const hiddenSelectionMoveSelect = document.querySelector("#hiddenSelectionMoveSelect");
     const compareSyncDefaultSelect = document.querySelector("#compareSyncDefaultSelect");
+    const clearSavedFolderButton = document.querySelector("#clearSavedFolderButton");
     const darkModeButton = document.querySelector("#darkModeButton");
     const lightModeButton = document.querySelector("#lightModeButton");
     const secretToggleButtons = document.querySelectorAll(".secret-toggle-button");
@@ -9150,6 +9178,12 @@
       }
     }
 
+    function clearSavedFolderMemory() {
+      localStorage.removeItem(lastFolderKey);
+      renderInitialEmptyState();
+      countText.textContent = "저장된 폴더 기억을 초기화했습니다. 현재 열려 있는 폴더는 유지됩니다. 다음 실행부터 자동으로 폴더를 열지 않습니다.";
+    }
+
     function getFolderLabel(folderPathValue) {
       const paths = normalizeFolderPaths(folderPathValue);
 
@@ -9228,8 +9262,13 @@
 
         if (result) {
           loadFiles(result.files, result.folderPaths || result.folderPath);
+        } else {
+          localStorage.removeItem(lastFolderKey);
+          renderInitialEmptyState();
         }
       } catch {
+        localStorage.removeItem(lastFolderKey);
+        renderInitialEmptyState();
         countText.textContent = "마지막 폴더를 다시 불러오지 못했어요. 폴더를 다시 선택해주세요.";
       }
     }
@@ -10567,6 +10606,16 @@
       const mode = compareSyncDefaultSelect.value === "off" ? "off" : "on";
       compareSyncDefaultSelect.value = mode;
       localStorage.setItem(compareSyncDefaultKey, mode);
+    });
+
+    clearSavedFolderButton.addEventListener("click", () => {
+      const shouldClear = confirm("앱 시작 시 자동으로 열리는 마지막 폴더 기억을 삭제할까요? 이미지와 분류 데이터는 삭제되지 않습니다.");
+
+      if (!shouldClear) {
+        return;
+      }
+
+      clearSavedFolderMemory();
     });
 
     resetShortcutsButton.addEventListener("click", () => {
