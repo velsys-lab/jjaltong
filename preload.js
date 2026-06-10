@@ -1,6 +1,10 @@
 const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 contextBridge.exposeInMainWorld("imageTool", {
+  getAppVersion() {
+    return ipcRenderer.invoke("get-app-version");
+  },
+
   getPathForFile(file) {
     return webUtils.getPathForFile(file);
   },

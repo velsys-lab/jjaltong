@@ -605,6 +605,10 @@ function createWindow() {
 app.whenReady().then(async () => {
   await loadMetadataCache();
 
+  ipcMain.handle("get-app-version", async () => {
+    return app.getVersion();
+  });
+
   ipcMain.handle("select-image-folder", async () => {
     const result = await dialog.showOpenDialog({
       properties: ["openDirectory", "multiSelections"]
