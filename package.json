@@ -1,0 +1,13 @@
+{
+  "name": "local-image-manager",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local image sorting and metadata tool",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^31.0.0"
+  }
+}
