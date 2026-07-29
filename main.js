@@ -18,8 +18,11 @@ let mobileSharePort = null;
 let latestMobileShareToken = null;
 const mobileShareSessions = new Map();
 const mobileShareSessionTtlMs = 60 * 60 * 1000;
+const mobileShareDefaultPort = 4983;
 let mobileShareCleanupTimer = null;
 let mainWindow = null;
+let mobileApiRequestId = 0;
+const mobileApiRequests = new Map();
 
 function getCachePath() {
   return path.join(app.getPath("userData"), "cache", "metadata.json");
@@ -29,6 +32,10 @@ function getThumbnailDir() {
   return path.join(app.getPath("userData"), "cache", "thumbnails");
 }
 
+function getMobilePreviewDir() {
+  return path.join(app.getPath("userData"), "cache", "mobile-previews");
+}
+
 function getFileCacheKey(file) {
   return `${file.path}|${file.size}|${file.lastModified}`;
 }
@@ -36,6 +43,11 @@ function getFileCacheKey(file) {
 function getThumbnailPath(file) {
   const key = crypto.createHash("sha1").update(getFileCacheKey(file)).digest("hex");
   return path.join(getThumbnailDir(), `${key}.png`);
+}
+
+function getMobilePreviewPath(file, previewSize = 1600) {
+  const key = crypto.createHash("sha1").update(`${getFileCacheKey(file)}|mobile-preview-${previewSize}`).digest("hex");
+  return path.join(getMobilePreviewDir(), `${key}.jpg`);
 }
 
 function sendNativeFileDragError(webContents, message) {
@@ -108,13 +120,223 @@ function getShareBaseUrls(port) {
   return [{ type: "pc", host: "127.0.0.1", url: `http://127.0.0.1:${port}` }, ...urls];
 }
 
+function normalizeMobileShareExpireHours(expireHours = 1) {
+  if (expireHours === "never") {
+    return null;
+  }
+
+  const numericHours = Number(expireHours);
+
+  if (!Number.isFinite(numericHours)) {
+    return 1;
+  }
+
+  return Math.max(1, Math.min(24 * 365 * 20, numericHours));
+}
+
+function getMobileShareExpiresAt(expireHours = 1) {
+  const normalizedHours = normalizeMobileShareExpireHours(expireHours);
+  return normalizedHours === null ? null : Date.now() + normalizedHours * 60 * 60 * 1000;
+}
+
+function buildMobileShareUrls(port, token = latestMobileShareToken) {
+  return getShareBaseUrls(port).map((item) => ({
+    ...item,
+    url: token
+      ? `${item.url}/mobile?token=${encodeURIComponent(token)}`
+      : `${item.url}/mobile`,
+    legacyUrl: token ? `${item.url}/s/${token}` : "",
+    shortUrl: `${item.url}/`
+  }));
+}
+
+function sendJson(response, statusCode, payload) {
+  response.writeHead(statusCode, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store"
+  });
+  response.end(JSON.stringify(payload));
+}
+
+function readJsonRequestBody(request) {
+  return new Promise((resolve) => {
+    const chunks = [];
+
+    request.on("data", (chunk) => {
+      chunks.push(chunk);
+    });
+
+    request.on("end", () => {
+      if (chunks.length === 0) {
+        resolve({});
+        return;
+      }
+
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+      } catch {
+        resolve({});
+      }
+    });
+
+    request.on("error", () => resolve({}));
+  });
+}
+
+function requestMobileRenderer(payload) {
+  return new Promise((resolve) => {
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      resolve({ ok: false, error: "PC 앱 화면이 준비되지 않았어요." });
+      return;
+    }
+
+    const requestId = `${Date.now()}-${mobileApiRequestId += 1}`;
+    const timer = setTimeout(() => {
+      mobileApiRequests.delete(requestId);
+      resolve({ ok: false, error: "PC 앱에서 모바일 요청 응답이 없습니다." });
+    }, 5000);
+
+    mobileApiRequests.set(requestId, { resolve, timer });
+    mainWindow.webContents.send("mobile-api-request", {
+      requestId,
+      payload
+    });
+  });
+}
+
+async function getMobileState(session) {
+  const requestedIndex = Math.max(0, Math.min(Number(session.currentIndex || 0), session.files.length - 1));
+  const result = await requestMobileRenderer({
+    type: "state",
+    token: session.token || "",
+    files: session.files,
+    currentIndex: requestedIndex
+  });
+
+  return result?.ok ? result : {
+    ok: false,
+    error: result?.error || "모바일 상태를 불러오지 못했어요.",
+    files: session.files.map((file, index) => ({
+      index,
+      imageId: file.imageId || "",
+      name: file.name,
+      status: "unknown",
+      statusLabel: "확인 중",
+      fileUrl: `/s/${session.token}/file/${index}`,
+      downloadUrl: `/s/${session.token}/download/${index}`
+    })),
+    currentIndex: requestedIndex,
+    total: session.files.length
+  };
+}
+
+function getMobileSessionFromRequest(request, url, body = {}) {
+  const token = String(body.token || url.searchParams.get("token") || "").trim();
+
+  if (!token) {
+    return { error: "모바일 접속 토큰이 필요합니다." };
+  }
+
+  const session = mobileShareSessions.get(token);
+
+  if (!session) {
+    return { error: "모바일 접속 토큰이 만료되었어요. PC 앱에서 폰 공유를 다시 열어주세요." };
+  }
+
+  session.token = token;
+  return { token, session };
+}
+
+async function handleMobileApiRequest(request, response, url, parts) {
+  if (parts[0] !== "api" || parts[1] !== "mobile") {
+    return false;
+  }
+
+  cleanupMobileShareSessions();
+
+  const action = parts[2] || "state";
+  const body = request.method === "POST" ? await readJsonRequestBody(request) : {};
+  const sessionResult = getMobileSessionFromRequest(request, url, body);
+
+  if (!sessionResult.session) {
+    sendJson(response, 401, { ok: false, error: sessionResult.error });
+    return true;
+  }
+
+  const { token, session } = sessionResult;
+
+  if (action === "state") {
+    sendJson(response, 200, await getMobileState(session));
+    return true;
+  }
+
+  if (action === "navigate") {
+    const direction = body.direction === "prev" ? -1 : 1;
+    const total = session.files.length;
+    session.currentIndex = total > 0
+      ? (Math.max(0, Number(session.currentIndex || 0)) + direction + total) % total
+      : 0;
+    sendJson(response, 200, await getMobileState(session));
+    return true;
+  }
+
+  if (action === "classify") {
+    const imageId = String(body.imageId || "");
+    const requestedIndex = session.files.findIndex((file) => file.imageId === imageId);
+    const result = await requestMobileRenderer({
+      type: "classify",
+      files: session.files,
+      imageId,
+      action: body.action,
+      currentIndex: requestedIndex >= 0 ? requestedIndex : Number(session.currentIndex || 0)
+    });
+
+    if (!result?.ok) {
+      sendJson(response, 400, result || { ok: false, error: "분류에 실패했어요." });
+      return true;
+    }
+
+    sendJson(response, 200, result);
+    return true;
+  }
+
+  if (action === "undo") {
+    const result = await requestMobileRenderer({
+      type: "undo",
+      files: session.files,
+      currentIndex: Number(session.currentIndex || 0)
+    });
+
+    if (!result?.ok) {
+      sendJson(response, 400, result || { ok: false, error: "되돌리기에 실패했어요." });
+      return true;
+    }
+
+    if (result.restoredImageId) {
+      const restoredIndex = session.files.findIndex((file) => file.imageId === result.restoredImageId);
+
+      if (restoredIndex !== -1) {
+        session.currentIndex = restoredIndex;
+      }
+    }
+
+    sendJson(response, 200, result);
+    return true;
+  }
+
+  sendJson(response, 404, { ok: false, error: "지원하지 않는 모바일 API입니다." });
+  return true;
+}
+
 function cleanupMobileShareSessions() {
   const now = Date.now();
 
   mobileShareSessions.forEach((session, token) => {
-    const expiresAt = session?.expiresAt || (session?.createdAt ? session.createdAt + mobileShareSessionTtlMs : 0);
+    const expiresAt = session?.expiresAt === null
+      ? null
+      : session?.expiresAt || (session?.createdAt ? session.createdAt + mobileShareSessionTtlMs : 0);
 
-    if (!expiresAt || now > expiresAt) {
+    if (expiresAt !== null && (!expiresAt || now > expiresAt)) {
       mobileShareSessions.delete(token);
     }
   });
@@ -137,29 +359,14 @@ function ensureMobileShareCleanupTimer() {
 }
 
 function buildMobileSharePage(token, session) {
-  const items = session.files.map((file, index) => {
-    const name = escapeHtml(file.name);
-    return `
-      <article class="card">
-        <a href="/s/${token}/file/${index}" target="_blank" rel="noreferrer">
-          <img src="/s/${token}/file/${index}" alt="${name}" loading="lazy">
-        </a>
-        <div class="name">${name}</div>
-        <div class="actions">
-          <a href="/s/${token}/file/${index}" target="_blank" rel="noreferrer">보기</a>
-          <a href="/s/${token}/download/${index}">저장</a>
-          <button type="button" data-index="${index}">공유</button>
-        </div>
-      </article>
-    `;
-  }).join("");
-
   return `<!doctype html>
 <html lang="ko">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>모바일 이미지 공유</title>
+  <meta name="theme-color" content="#111318">
+  <link rel="manifest" href="/s/${token}/manifest.json">
+  <title>짤통 모바일</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -167,6 +374,7 @@ function buildMobileSharePage(token, session) {
       font-family: Arial, sans-serif;
       background: #111318;
       color: #f2f4f8;
+      overscroll-behavior: contain;
     }
     header {
       position: sticky;
@@ -185,6 +393,11 @@ function buildMobileSharePage(token, session) {
       color: #b7bfcc;
       font-size: 13px;
     }
+    .status-line {
+      margin-top: 8px;
+      color: #d7dde8;
+      font-size: 12px;
+    }
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -198,7 +411,7 @@ function buildMobileSharePage(token, session) {
       border-radius: 8px;
       background: #1a1f27;
     }
-    img {
+    .card img {
       display: block;
       width: 100%;
       height: 210px;
@@ -213,9 +426,22 @@ function buildMobileSharePage(token, session) {
       line-height: 1.35;
       overflow-wrap: anywhere;
     }
+    .badge {
+      display: inline-flex;
+      margin: 8px 9px 0;
+      padding: 4px 7px;
+      border-radius: 999px;
+      background: #303744;
+      color: #d9e2f0;
+      font-size: 12px;
+    }
+    .badge.status-best { background: #8a6416; color: #fff3cf; }
+    .badge.status-favorite { background: #1f5fd0; color: #fff; }
+    .badge.status-secondary { background: #445168; color: #f2f4f8; }
+    .badge.status-rejected { background: #6f2430; color: #ffe0e5; }
     .actions {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(2, 1fr);
       gap: 6px;
       padding: 8px;
     }
@@ -235,46 +461,717 @@ function buildMobileSharePage(token, session) {
     button:active, a:active {
       background: #3168d8;
     }
+    .class-actions {
+      grid-template-columns: repeat(4, 1fr);
+      padding-top: 4px;
+    }
+    .class-actions button,
+    .viewer-class-actions button {
+      font-weight: 700;
+    }
+    .best-button { background: #6d5117; border-color: #9f7a25; }
+    .favorite-button { background: #1f5fd0; border-color: #4f8cff; }
+    .secondary-button { background: #394557; border-color: #58677d; }
+    .reject-button { background: #762634; border-color: #aa4051; }
+    .empty {
+      padding: 30px 16px;
+      color: #b7bfcc;
+      text-align: center;
+    }
+    .viewer {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      background: #080a0e;
+    }
+    .viewer.is-open {
+      display: grid;
+    }
+    .viewer-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: start;
+      padding: 10px 12px;
+      border-bottom: 1px solid #252b35;
+      background: rgba(8, 10, 14, 0.94);
+    }
+    .viewer-title {
+      min-width: 0;
+    }
+    .viewer-count {
+      color: #8fb4ff;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .viewer-name {
+      margin-top: 3px;
+      color: #dce2ec;
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+    .viewer-stage {
+      display: grid;
+      place-items: center;
+      min-width: 0;
+      min-height: 0;
+      touch-action: pan-y;
+    }
+    .viewer-stage img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      user-select: none;
+      -webkit-user-drag: none;
+      transition: opacity 120ms ease;
+    }
+    .viewer-stage img.is-loading {
+      opacity: 0.35;
+    }
+    .viewer-actions {
+      display: grid;
+      gap: 8px;
+      padding: 10px;
+      padding-bottom: calc(10px + env(safe-area-inset-bottom));
+      border-top: 1px solid #252b35;
+      background: rgba(17, 19, 24, 0.98);
+    }
+    .viewer-class-actions,
+    .viewer-nav-actions {
+      display: grid;
+      gap: 7px;
+    }
+    .viewer-class-actions {
+      grid-template-columns: repeat(4, 1fr);
+    }
+    .viewer-nav-actions {
+      grid-template-columns: repeat(4, 1fr);
+    }
+    .close-button {
+      width: 42px;
+      height: 38px;
+      padding: 0;
+      font-size: 22px;
+    }
+    .toast {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: calc(14px + env(safe-area-inset-bottom));
+      z-index: 20;
+      display: none;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(33, 39, 49, 0.96);
+      color: #fff;
+      text-align: center;
+      font-size: 13px;
+    }
+    .toast.is-open { display: block; }
   </style>
 </head>
 <body>
   <header>
-    <h1>공유 이미지</h1>
-    <div class="sub">${session.files.length}장 · 같은 Tailscale 계정의 기기에서만 쓰는 걸 권장합니다.</div>
+    <h1>짤통 모바일</h1>
+    <div class="sub">이미지를 터치해서 크게 보고 바로 분류합니다.</div>
+    <div class="status-line" id="statusLine">${session.files.length}장 · 상태 불러오는 중</div>
   </header>
-  <main class="grid">${items}</main>
+  <main class="grid" id="grid"></main>
+  <section class="viewer" id="viewer" aria-label="모바일 분류 화면">
+    <div class="viewer-head">
+      <div class="viewer-title">
+        <div class="viewer-count" id="viewerCount">0 / 0 · 미선별</div>
+        <div class="viewer-name" id="viewerName"></div>
+      </div>
+      <button class="close-button" id="viewerCloseButton" type="button" aria-label="닫기">×</button>
+    </div>
+    <div class="viewer-stage" id="viewerStage">
+      <img id="viewerImage" alt="">
+    </div>
+    <div class="viewer-actions">
+      <div class="viewer-class-actions">
+        <button class="best-button" type="button" data-class-action="best">베스트</button>
+        <button class="favorite-button" type="button" data-class-action="favorite">1군</button>
+        <button class="secondary-button" type="button" data-class-action="secondary">2군</button>
+        <button class="reject-button" type="button" data-class-action="reject">버림</button>
+      </div>
+      <div class="viewer-nav-actions">
+        <button type="button" data-nav="prev">이전</button>
+        <button type="button" data-undo="true">되돌리기</button>
+        <button type="button" data-nav="next">다음</button>
+        <button type="button" data-share-current="true">공유</button>
+      </div>
+    </div>
+  </section>
+  <div class="toast" id="toast"></div>
   <script>
-    document.addEventListener("click", async (event) => {
-      const button = event.target.closest("button[data-index]");
-      if (!button) return;
-      const index = button.dataset.index;
-      const url = location.origin + "/s/${token}/file/" + index;
-      const name = button.closest(".card")?.querySelector(".name")?.textContent || "image";
+    const token = ${JSON.stringify(token)};
+    const grid = document.querySelector("#grid");
+    const statusLine = document.querySelector("#statusLine");
+    const viewer = document.querySelector("#viewer");
+    const viewerStage = document.querySelector("#viewerStage");
+    const viewerImage = document.querySelector("#viewerImage");
+    const viewerCount = document.querySelector("#viewerCount");
+    const viewerName = document.querySelector("#viewerName");
+    const viewerCloseButton = document.querySelector("#viewerCloseButton");
+    const toast = document.querySelector("#toast");
+    let state = { ok: false, files: [], currentIndex: 0, total: 0 };
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let swiping = false;
+    let busy = false;
+    let mobileViewerImageId = "";
+    let mobileViewerIndex = 0;
+    let navigationSerial = 0;
+    const mobilePreloadCache = new Map();
+    const mobilePreloadMax = 18;
+    const DEBUG_MOBILE_NAVIGATION = false;
+    const DEBUG_MOBILE_PERFORMANCE = false;
 
+    function logMobileNavigation(message, data) {
+      if (DEBUG_MOBILE_NAVIGATION) {
+        console.log("[mobile-navigation]", message, data || {});
+      }
+    }
+
+    function logMobilePerformance(message, data) {
+      if (DEBUG_MOBILE_PERFORMANCE) {
+        console.log("[mobile-performance]", message, data || {});
+      }
+    }
+
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.add("is-open");
+      clearTimeout(showToast.timer);
+      showToast.timer = setTimeout(function () {
+        toast.classList.remove("is-open");
+      }, 1500);
+    }
+
+    async function requestApi(action, body) {
+      const options = body
+        ? {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(Object.assign({ token: token }, body))
+        }
+        : { method: "GET" };
+      const response = await fetch("/api/mobile/" + action + "?token=" + encodeURIComponent(token), options);
+      const result = await response.json();
+      if (action === "state") {
+        logMobilePerformance("mobile state response size", {
+          bytes: JSON.stringify(result).length,
+          fileCount: Array.isArray(result.files) ? result.files.length : 0
+        });
+      }
+      if (!response.ok || !result.ok) {
+        throw new Error(result.error || "요청에 실패했어요.");
+      }
+      return result;
+    }
+
+    function statusClass(file) {
+      return "status-" + (file.status || "unreviewed");
+    }
+
+    function getMobileImageSrc(file) {
+      return file?.previewUrl || file?.fileUrl || "";
+    }
+
+    function getMobileImageIds() {
+      return state.files.map(function (file) {
+        return file.imageId;
+      });
+    }
+
+    function getMobileImageById(imageId) {
+      return state.files.find(function (file) {
+        return file.imageId === imageId;
+      }) || null;
+    }
+
+    function getMobileCurrentIndex() {
+      const index = state.files.findIndex(function (file) {
+        return file.imageId === mobileViewerImageId;
+      });
+
+      logMobileNavigation("resolved current index", {
+        mobileViewerImageId: mobileViewerImageId,
+        resolvedIndex: index,
+        mobileImageIdsLength: state.files.length
+      });
+
+      return index;
+    }
+
+    function currentFile() {
+      return mobileViewerImageId
+        ? getMobileImageById(mobileViewerImageId)
+        : state.files[state.currentIndex] || null;
+    }
+
+    function applyState(nextState) {
+      const wasViewerOpen = viewer.classList.contains("is-open");
+      const preservedImageId = mobileViewerImageId;
+      const preservedIndex = mobileViewerIndex;
+      state = nextState || state;
+      state.files = Array.isArray(state.files) ? state.files : [];
+      state.currentIndex = Math.max(0, Math.min(Number(state.currentIndex || 0), Math.max(0, state.files.length - 1)));
+
+      if (wasViewerOpen && preservedImageId) {
+        const nextIndex = state.files.findIndex(function (file) {
+          return file.imageId === preservedImageId;
+        });
+
+        logMobileNavigation("state reload, preserve viewer imageId", {
+          preservedImageId: preservedImageId,
+          resolvedIndex: nextIndex,
+          previousIndex: preservedIndex
+        });
+
+        if (nextIndex !== -1) {
+          mobileViewerImageId = preservedImageId;
+          mobileViewerIndex = nextIndex;
+          state.currentIndex = nextIndex;
+        } else if (state.files.length > 0) {
+          const fallbackIndex = Math.max(0, Math.min(preservedIndex, state.files.length - 1));
+          mobileViewerImageId = state.files[fallbackIndex].imageId;
+          mobileViewerIndex = fallbackIndex;
+          state.currentIndex = fallbackIndex;
+          logMobileNavigation("current image not found after reload", {
+            preservedImageId: preservedImageId,
+            fallbackIndex: fallbackIndex,
+            fallbackImageId: mobileViewerImageId
+          });
+        } else {
+          mobileViewerImageId = "";
+          mobileViewerIndex = 0;
+        }
+      }
+
+      renderGrid();
+      renderViewer();
+    }
+
+    function renderGrid() {
+      statusLine.textContent = state.files.length + "장 · " + (state.expiresText || "모바일 분류 가능");
+      grid.innerHTML = "";
+
+      if (state.files.length === 0) {
+        grid.innerHTML = '<div class="empty">표시할 이미지가 없어요. PC 앱에서 폴더를 먼저 열어주세요.</div>';
+        return;
+      }
+
+      const fragment = document.createDocumentFragment();
+      state.files.forEach(function (file, index) {
+        const card = document.createElement("article");
+        const image = document.createElement("img");
+        const badge = document.createElement("span");
+        const name = document.createElement("div");
+        const classActions = document.createElement("div");
+        const actions = document.createElement("div");
+        const viewButton = document.createElement("button");
+        const saveLink = document.createElement("a");
+        const shareButton = document.createElement("button");
+
+        card.className = "card mobile-card";
+        card.dataset.imageId = file.imageId || "";
+        image.src = getMobileImageSrc(file);
+        image.alt = file.name;
+        image.loading = "lazy";
+        image.addEventListener("click", function () { openMobileViewerByImageId(file.imageId); });
+        badge.className = "badge " + statusClass(file);
+        badge.textContent = file.statusLabel || "미선별";
+        name.className = "name";
+        name.textContent = file.name;
+        classActions.className = "actions class-actions";
+        [
+          ["best", "베스트", "best-button"],
+          ["favorite", "1군", "favorite-button"],
+          ["secondary", "2군", "secondary-button"],
+          ["reject", "버림", "reject-button"]
+        ].forEach(function (item) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = item[2];
+          button.textContent = item[1];
+          button.addEventListener("click", function () {
+            openMobileViewerByImageId(file.imageId);
+            classifyCurrent(item[0]);
+          });
+          classActions.appendChild(button);
+        });
+        actions.className = "actions";
+        viewButton.type = "button";
+        viewButton.textContent = "보기";
+        viewButton.addEventListener("click", function () { openMobileViewerByImageId(file.imageId); });
+        saveLink.textContent = "저장";
+        saveLink.href = file.downloadUrl;
+        shareButton.type = "button";
+        shareButton.textContent = "공유";
+        shareButton.addEventListener("click", function () { shareFile(file); });
+        actions.appendChild(viewButton);
+        actions.appendChild(saveLink);
+        actions.appendChild(shareButton);
+        card.appendChild(image);
+        card.appendChild(badge);
+        card.appendChild(name);
+        card.appendChild(classActions);
+        card.appendChild(actions);
+        fragment.appendChild(card);
+      });
+      grid.appendChild(fragment);
+    }
+
+    function renderViewer() {
+      const file = currentFile();
+      if (!viewer.classList.contains("is-open") || !file) {
+        return;
+      }
+      const startedAt = performance.now();
+      const nextSrc = getMobileImageSrc(file);
+      const serial = navigationSerial += 1;
+      mobileViewerIndex = getMobileCurrentIndex();
+      state.currentIndex = mobileViewerIndex;
+      viewerImage.classList.add("is-loading");
+      viewerImage.onload = function () {
+        if (serial !== navigationSerial) return;
+        viewerImage.classList.remove("is-loading");
+        logMobilePerformance("viewer image request end", {
+          imageId: file.imageId,
+          durationMs: Math.round(performance.now() - startedAt),
+          source: file.previewUrl ? "preview" : "original"
+        });
+      };
+      viewerImage.onerror = function () {
+        if (serial !== navigationSerial) return;
+        viewerImage.classList.remove("is-loading");
+        if (file.previewUrl && viewerImage.src !== file.fileUrl) {
+          viewerImage.src = file.fileUrl;
+        }
+      };
+      logMobilePerformance("viewer image request start", {
+        imageId: file.imageId,
+        source: file.previewUrl ? "preview" : "original"
+      });
+      viewerImage.src = nextSrc;
+      viewerImage.alt = file.name;
+      viewerCount.textContent = (mobileViewerIndex + 1) + " / " + state.files.length + " · " + (file.statusLabel || "미선별");
+      viewerName.textContent = file.name;
+      preloadMobileImagesAround(mobileViewerIndex);
+    }
+
+    function openMobileViewerByImageId(imageId) {
+      const index = state.files.findIndex(function (file) {
+        return file.imageId === imageId;
+      });
+
+      logMobileNavigation("openMobileViewer imageId", {
+        imageId: imageId,
+        resolvedViewerIndex: index,
+        mobileImageIdsLength: state.files.length
+      });
+
+      if (index === -1) {
+        showToast("선택한 이미지를 현재 모바일 목록에서 찾지 못했어요.");
+        return false;
+      }
+
+      mobileViewerImageId = imageId;
+      mobileViewerIndex = index;
+      state.currentIndex = index;
+      viewer.classList.add("is-open");
+      renderViewer();
+      return true;
+    }
+
+    function openViewer(index) {
+      const file = state.files[index];
+
+      if (!file) {
+        showToast("선택한 이미지를 현재 모바일 목록에서 찾지 못했어요.");
+        return false;
+      }
+
+      return openMobileViewerByImageId(file.imageId);
+    }
+
+    function closeViewer() {
+      viewer.classList.remove("is-open");
+    }
+
+    function clearOldMobilePreloadCache() {
+      while (mobilePreloadCache.size > mobilePreloadMax) {
+        const firstKey = mobilePreloadCache.keys().next().value;
+        mobilePreloadCache.delete(firstKey);
+      }
+    }
+
+    function preloadMobileImage(imageId) {
+      const file = getMobileImageById(imageId);
+      const src = getMobileImageSrc(file);
+
+      if (!file || !src) {
+        return;
+      }
+
+      if (mobilePreloadCache.has(imageId)) {
+        const cached = mobilePreloadCache.get(imageId);
+        mobilePreloadCache.delete(imageId);
+        mobilePreloadCache.set(imageId, cached);
+        logMobilePerformance("cache hit", { imageId: imageId });
+        return;
+      }
+
+      logMobilePerformance("preload start", { imageId: imageId });
+      const image = new Image();
+      image.decoding = "async";
+      image.onload = function () {
+        logMobilePerformance("preload end", { imageId: imageId });
+      };
+      image.src = src;
+      mobilePreloadCache.set(imageId, image);
+      clearOldMobilePreloadCache();
+    }
+
+    function preloadMobileImagesAround(index) {
+      if (index < 0) {
+        return;
+      }
+
+      for (let offset = -2; offset <= 3; offset += 1) {
+        if (offset === 0) continue;
+        const file = state.files[index + offset];
+        if (file?.imageId) {
+          preloadMobileImage(file.imageId);
+        }
+      }
+    }
+
+    function goMobileRelative(delta) {
+      const startedAt = performance.now();
+      const currentIndex = getMobileCurrentIndex();
+
+      if (currentIndex === -1) {
+        showToast("현재 이미지를 목록에서 찾지 못했어요. 화면을 새로고침해주세요.");
+        logMobileNavigation("current index missing on navigation", {
+          mobileViewerImageId: mobileViewerImageId
+        });
+        return false;
+      }
+
+      const targetIndex = currentIndex + delta;
+      const targetFile = state.files[targetIndex];
+
+      logMobileNavigation(delta > 0 ? "next requested" : "prev requested", {
+        currentImageId: mobileViewerImageId,
+        currentIndex: currentIndex,
+        targetIndex: targetIndex,
+        targetImageId: targetFile?.imageId || ""
+      });
+
+      if (!targetFile) {
+        showToast(delta > 0 ? "마지막 이미지입니다." : "첫 이미지입니다.");
+        return false;
+      }
+
+      openMobileViewerByImageId(targetFile.imageId);
+      logMobilePerformance("navigation render time", {
+        durationMs: Math.round(performance.now() - startedAt)
+      });
+      return true;
+    }
+
+    function goMobileNext() {
+      return goMobileRelative(1);
+    }
+
+    function goMobilePrev() {
+      return goMobileRelative(-1);
+    }
+
+    function chooseNextImageAfterAction(beforeImageId, beforeIndex) {
+      const currentIndex = state.files.findIndex(function (file) {
+        return file.imageId === beforeImageId;
+      });
+
+      if (currentIndex !== -1) {
+        const nextFile = state.files[currentIndex + 1] || state.files[currentIndex - 1];
+        return nextFile?.imageId || beforeImageId;
+      }
+
+      const fallbackIndex = Math.max(0, Math.min(beforeIndex, state.files.length - 1));
+      const fallbackId = state.files[fallbackIndex]?.imageId || "";
+      logMobileNavigation("fallback target after classification", {
+        beforeImageId: beforeImageId,
+        beforeIndex: beforeIndex,
+        fallbackIndex: fallbackIndex,
+        fallbackImageId: fallbackId
+      });
+      return fallbackId;
+    }
+
+    function updateMobileFileStatus(imageId, status, statusLabel) {
+      const file = getMobileImageById(imageId);
+
+      if (!file) {
+        return;
+      }
+
+      file.status = status || file.status;
+      file.statusLabel = statusLabel || file.statusLabel;
+      renderGrid();
+      renderViewer();
+    }
+
+    async function classifyCurrent(action) {
+      const file = currentFile();
+      if (!file || busy) return;
+      const beforeImageId = file.imageId;
+      const beforeIndex = getMobileCurrentIndex();
+      const optimisticStatus = action === "reject" ? "rejected" : action;
+      const optimisticLabel = action === "best"
+        ? "베스트"
+        : action === "favorite"
+        ? "1군"
+        : action === "secondary"
+        ? "2군"
+        : "버림";
+      const nextImageId = chooseNextImageAfterAction(beforeImageId, beforeIndex);
+      busy = true;
+      updateMobileFileStatus(beforeImageId, optimisticStatus, optimisticLabel);
+      if (nextImageId && nextImageId !== beforeImageId) {
+        openMobileViewerByImageId(nextImageId);
+      }
       try {
-        const response = await fetch(url);
-        const blob = await response.blob();
-        const file = new File([blob], name, { type: blob.type || "image/png" });
+        const result = await requestApi("classify", { imageId: file.imageId, action: action });
+        if (result?.status) {
+          updateMobileFileStatus(beforeImageId, result.status, result.statusLabel);
+        }
+      } catch (error) {
+        showToast(error.message || "분류에 실패했어요.");
+        openMobileViewerByImageId(beforeImageId);
+      } finally {
+        busy = false;
+      }
+    }
 
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: name });
+    async function undo() {
+      if (busy) return;
+      busy = true;
+      try {
+        const result = await requestApi("undo", {});
+        if (result?.restoredImageId) {
+          if (result.status) {
+            updateMobileFileStatus(result.restoredImageId, result.status, result.statusLabel);
+          }
+          openMobileViewerByImageId(result.restoredImageId);
+        }
+      } catch (error) {
+        showToast(error.message || "되돌릴 작업이 없어요.");
+      } finally {
+        busy = false;
+      }
+    }
+
+    async function shareFile(file) {
+      const url = location.origin + file.fileUrl;
+      try {
+        const response = await fetch(file.fileUrl);
+        const blob = await response.blob();
+        const shareFileObject = new File([blob], file.name, { type: blob.type || "image/png" });
+        if (navigator.canShare && navigator.canShare({ files: [shareFileObject] })) {
+          await navigator.share({ files: [shareFileObject], title: file.name });
           return;
         }
-
         if (navigator.share) {
-          await navigator.share({ title: name, url });
+          await navigator.share({ title: file.name, url: url });
           return;
         }
       } catch {}
+      location.href = file.downloadUrl;
+    }
 
-      location.href = "/s/${token}/download/" + index;
+    document.addEventListener("click", function (event) {
+      const classButton = event.target.closest("[data-class-action]");
+      if (classButton) {
+        classifyCurrent(classButton.dataset.classAction);
+        return;
+      }
+      const navButton = event.target.closest("[data-nav]");
+      if (navButton) {
+        if (navButton.dataset.nav === "prev") {
+          goMobilePrev();
+        } else {
+          goMobileNext();
+        }
+        return;
+      }
+      if (event.target.closest("[data-undo]")) {
+        undo();
+        return;
+      }
+      if (event.target.closest("[data-share-current]")) {
+        const file = currentFile();
+        if (file) shareFile(file);
+      }
     });
+
+    viewerCloseButton.addEventListener("click", closeViewer);
+
+    viewerStage.addEventListener("touchstart", function (event) {
+      if (event.target.closest("button, a")) return;
+      const touch = event.touches[0];
+      touchStartX = touch.clientX;
+      touchStartY = touch.clientY;
+      swiping = true;
+    }, { passive: true });
+
+    viewerStage.addEventListener("touchmove", function (event) {
+      if (!swiping) return;
+      const touch = event.touches[0];
+      const dx = touch.clientX - touchStartX;
+      const dy = touch.clientY - touchStartY;
+      if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 16) {
+        event.preventDefault();
+      }
+    }, { passive: false });
+
+    viewerStage.addEventListener("touchend", function (event) {
+      if (!swiping) return;
+      swiping = false;
+      const touch = event.changedTouches[0];
+      const dx = touch.clientX - touchStartX;
+      const dy = touch.clientY - touchStartY;
+      if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+      if (dx < 0) {
+        goMobileNext();
+      } else {
+        goMobilePrev();
+      }
+    }, { passive: true });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        closeViewer();
+      }
+    });
+
+    requestApi("state")
+      .then(applyState)
+      .catch(function (error) {
+        statusLine.textContent = error.message || "모바일 상태를 불러오지 못했어요.";
+      });
   </script>
 </body>
 </html>`;
 }
 
-function sendShareImage(response, session, index, download = false) {
+async function sendShareImage(request, response, session, index, download = false, usePreview = false) {
   const file = session.files[index];
 
   if (!file) {
@@ -283,16 +1180,48 @@ function sendShareImage(response, session, index, download = false) {
     return;
   }
 
-  const stream = fss.createReadStream(file.path);
+  let sourcePath = file.path;
+
+  if (usePreview) {
+    sourcePath = await createMobilePreview(file) || file.path;
+  }
+
+  let stat;
+
+  try {
+    stat = fss.statSync(sourcePath);
+  } catch {
+    response.writeHead(404);
+    response.end("Not found");
+    return;
+  }
+
+  const etag = `"${Buffer.from(`${sourcePath}|${stat.size}|${stat.mtimeMs}`).toString("base64url")}"`;
+  const lastModified = stat.mtime.toUTCString();
+
+  if (request.headers["if-none-match"] === etag ||
+      new Date(request.headers["if-modified-since"] || 0).getTime() >= Math.floor(stat.mtimeMs / 1000) * 1000) {
+    response.writeHead(304, {
+      ETag: etag,
+      "Last-Modified": lastModified,
+      "Cache-Control": "private, max-age=604800, immutable"
+    });
+    response.end();
+    return;
+  }
+
+  const stream = fss.createReadStream(sourcePath);
   stream.on("error", () => {
     response.writeHead(404);
     response.end("Not found");
   });
 
   response.writeHead(200, {
-    "Content-Type": getMimeType(file.path),
+    "Content-Type": usePreview && sourcePath !== file.path ? "image/jpeg" : getMimeType(file.path),
     "Content-Disposition": `${download ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(file.name)}`,
-    "Cache-Control": "private, max-age=3600"
+    "Cache-Control": "private, max-age=604800, immutable",
+    ETag: etag,
+    "Last-Modified": lastModified
   });
   stream.pipe(response);
 }
@@ -456,45 +1385,24 @@ async function ensureMobileShareServer() {
     const url = new URL(request.url, "http://127.0.0.1");
     const parts = url.pathname.split("/").filter(Boolean);
 
-    if (parts.length === 0 && latestMobileShareToken) {
-      response.writeHead(302, { Location: `/s/${latestMobileShareToken}` });
-      response.end();
-      return;
-    }
-
-    if (!["share", "s"].includes(parts[0]) || !parts[1]) {
-      response.writeHead(404);
-      response.end("Not found");
-      return;
-    }
-
-    const token = parts[1];
-    const session = mobileShareSessions.get(token);
-
-    if (!session) {
-      response.writeHead(404);
-      response.end("Share link expired");
-      return;
-    }
-
-    if (parts.length === 2) {
-      response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      response.end(buildMobileSharePage(token, session));
-      return;
-    }
-
-    if ((parts[2] === "file" || parts[2] === "download") && parts[3]) {
-      sendShareImage(response, session, Number(parts[3]), parts[2] === "download");
-      return;
-    }
-
-    response.writeHead(404);
-    response.end("Not found");
+    handleMobileApiRequest(request, response, url, parts)
+      .then(async (handled) => {
+        if (!handled) {
+          await routeMobileShareRequest(request, response, url, parts);
+        }
+      })
+      .catch(() => {
+        if (!response.headersSent) {
+          sendJson(response, 500, { ok: false, error: "모바일 요청 처리 중 오류가 발생했어요." });
+        } else {
+          response.end();
+        }
+      });
   });
 
   mobileSharePort = await new Promise((resolve, reject) => {
     mobileShareServer.once("error", reject);
-    mobileShareServer.listen(0, "0.0.0.0", () => {
+    mobileShareServer.listen(mobileShareDefaultPort, "0.0.0.0", () => {
       mobileShareServer.off("error", reject);
       resolve(mobileShareServer.address().port);
     });
@@ -502,6 +1410,106 @@ async function ensureMobileShareServer() {
 
   ensureMobileShareCleanupTimer();
   return mobileSharePort;
+}
+
+async function routeMobileShareRequest(request, response, url, parts) {
+  if (parts.length === 0) {
+    response.writeHead(401, { "Content-Type": "text/plain; charset=utf-8" });
+    response.end("모바일 접속 토큰이 필요합니다. PC 앱의 폰 공유 화면에서 접속 주소를 확인해주세요.");
+    return;
+  }
+
+  if (parts[0] === "mobile") {
+    const tokenFromPath = parts[1] || "";
+    const tokenFromQuery = url.searchParams.get("token") || "";
+    const token = tokenFromPath || tokenFromQuery;
+
+    if (!token) {
+      response.writeHead(401, { "Content-Type": "text/plain; charset=utf-8" });
+      response.end("모바일 접속 토큰이 필요합니다. PC 앱의 폰 공유 화면에서 접속 주소를 확인해주세요.");
+      return;
+    }
+
+    response.writeHead(302, { Location: `/s/${encodeURIComponent(token)}` });
+    response.end();
+    return;
+  }
+
+  if (!["share", "s"].includes(parts[0]) || !parts[1]) {
+    response.writeHead(404);
+    response.end("Not found");
+    return;
+  }
+
+  const token = parts[1];
+  const session = mobileShareSessions.get(token);
+
+  if (!session) {
+    response.writeHead(404);
+    response.end("Share link expired");
+    return;
+  }
+
+  if (parts.length === 2) {
+    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    response.end(buildMobileSharePage(token, session));
+    return;
+  }
+
+  if (parts[2] === "manifest.json") {
+    response.writeHead(200, { "Content-Type": "application/manifest+json; charset=utf-8" });
+    response.end(JSON.stringify({
+      name: "짤통 모바일",
+      short_name: "짤통",
+      start_url: `/mobile?token=${encodeURIComponent(token)}`,
+      display: "standalone",
+      background_color: "#111318",
+      theme_color: "#111318"
+    }));
+    return;
+  }
+
+  if ((parts[2] === "file" || parts[2] === "download" || parts[2] === "preview") && parts[3]) {
+    await sendShareImage(request, response, session, Number(parts[3]), parts[2] === "download", parts[2] === "preview");
+    return;
+  }
+
+  response.writeHead(404);
+  response.end("Not found");
+}
+
+function stopMobileShareServer() {
+  return new Promise((resolve) => {
+    if (!mobileShareServer) {
+      mobileSharePort = null;
+      resolve(true);
+      return;
+    }
+
+    const server = mobileShareServer;
+    mobileShareServer = null;
+    mobileSharePort = null;
+    server.close(() => resolve(true));
+  });
+}
+
+function getMobileShareStatus() {
+  cleanupMobileShareSessions();
+
+  const latestSession = latestMobileShareToken
+    ? mobileShareSessions.get(latestMobileShareToken)
+    : null;
+
+  return {
+    ok: true,
+    running: Boolean(mobileShareServer && mobileSharePort),
+    port: mobileSharePort || mobileShareDefaultPort,
+    token: latestMobileShareToken || "",
+    sessionCount: mobileShareSessions.size,
+    fileCount: latestSession?.files?.length || 0,
+    expiresAt: latestSession?.expiresAt ?? null,
+    urls: mobileSharePort ? buildMobileShareUrls(mobileSharePort) : []
+  };
 }
 
 async function ensureCacheDir() {
@@ -564,6 +1572,43 @@ async function createThumbnail(file) {
   await fs.mkdir(getThumbnailDir(), { recursive: true });
   await fs.writeFile(thumbnailPath, thumbnail.toPNG());
   return thumbnailPath;
+}
+
+async function createMobilePreview(file, previewSize = 1600) {
+  if (!file?.path) {
+    return null;
+  }
+
+  if (path.extname(file.path).toLowerCase() === ".gif") {
+    return file.path;
+  }
+
+  const previewPath = getMobilePreviewPath(file, previewSize);
+
+  if (await pathExists(previewPath)) {
+    return previewPath;
+  }
+
+  const image = nativeImage.createFromPath(file.path);
+
+  if (image.isEmpty()) {
+    return file.path;
+  }
+
+  const size = image.getSize();
+
+  if (!size.width || !size.height || Math.max(size.width, size.height) <= previewSize) {
+    return file.path;
+  }
+
+  const resizeOption = size.width >= size.height
+    ? { width: previewSize, quality: "good" }
+    : { height: previewSize, quality: "good" };
+  const preview = image.resize(resizeOption);
+
+  await fs.mkdir(getMobilePreviewDir(), { recursive: true });
+  await fs.writeFile(previewPath, preview.toJPEG(86));
+  return previewPath;
 }
 
 async function collectImages(folderPath, rootFolderPath = folderPath, rootLabel = path.basename(folderPath)) {
@@ -710,6 +1755,18 @@ app.whenReady().then(async () => {
 
   ipcMain.handle("get-app-version", async () => {
     return app.getVersion();
+  });
+
+  ipcMain.on("mobile-api-response", (_event, requestId, result) => {
+    const pendingRequest = mobileApiRequests.get(requestId);
+
+    if (!pendingRequest) {
+      return;
+    }
+
+    clearTimeout(pendingRequest.timer);
+    mobileApiRequests.delete(requestId);
+    pendingRequest.resolve(result);
   });
 
   ipcMain.handle("select-image-folder", async (event) => {
@@ -914,7 +1971,7 @@ app.whenReady().then(async () => {
     }
   });
 
-  ipcMain.handle("start-mobile-share", async (_event, files, expireHours = 1) => {
+  ipcMain.handle("start-mobile-share", async (_event, files, expireHours = 1, requestedToken = "") => {
     cleanupMobileShareSessions();
 
     const shareFiles = Array.isArray(files)
@@ -922,7 +1979,10 @@ app.whenReady().then(async () => {
         .filter((file) => file?.path && imageExtensions.has(path.extname(file.path).toLowerCase()))
         .map((file) => ({
           name: file.name || path.basename(file.path),
-          path: file.path
+          path: file.path,
+          imageId: String(file.imageId || ""),
+          size: Number(file.size || 0),
+          lastModified: Number(file.lastModified || 0)
         }))
       : [];
 
@@ -930,28 +1990,56 @@ app.whenReady().then(async () => {
       return { ok: false, error: "공유할 원본 이미지 파일이 없어요." };
     }
 
-    const port = await ensureMobileShareServer();
-    const token = crypto.randomBytes(8).toString("hex");
-    const ttlHours = Math.max(1, Math.min(24, Number(expireHours) || 1));
+    let port;
+
+    try {
+      port = await ensureMobileShareServer();
+    } catch (error) {
+      if (mobileShareServer) {
+        mobileShareServer.close();
+      }
+      mobileShareServer = null;
+      mobileSharePort = null;
+      return {
+        ok: false,
+        error: error?.code === "EADDRINUSE"
+          ? `모바일 서버 포트 ${mobileShareDefaultPort}를 이미 다른 프로그램이 사용 중입니다.`
+          : "모바일 서버를 시작하지 못했어요."
+      };
+    }
+
+    const normalizedRequestedToken = String(requestedToken || "");
+    const token = /^[a-zA-Z0-9_-]{16,96}$/.test(normalizedRequestedToken)
+      ? normalizedRequestedToken
+      : crypto.randomBytes(16).toString("hex");
+    const expiresAt = getMobileShareExpiresAt(expireHours);
     latestMobileShareToken = token;
     mobileShareSessions.set(token, {
       files: shareFiles,
       createdAt: Date.now(),
-      expiresAt: Date.now() + ttlHours * 60 * 60 * 1000
+      expiresAt
     });
 
-    const baseUrls = getShareBaseUrls(port);
+    const baseUrls = buildMobileShareUrls(port, token);
 
     return {
       ok: true,
       token,
       count: shareFiles.length,
-      urls: baseUrls.map((item) => ({
-        ...item,
-        url: `${item.url}/s/${token}`,
-        shortUrl: `${item.url}/`
-      }))
+      port,
+      expiresAt,
+      sessionCount: mobileShareSessions.size,
+      urls: baseUrls
     };
+  });
+
+  ipcMain.handle("get-mobile-share-status", async () => {
+    return getMobileShareStatus();
+  });
+
+  ipcMain.handle("stop-mobile-share", async () => {
+    await stopMobileShareServer();
+    return getMobileShareStatus();
   });
 
   ipcMain.handle("send-discord-webhook", async (_event, webhookUrl, files) => {
@@ -1016,5 +2104,11 @@ app.on("before-quit", () => {
   if (mobileShareCleanupTimer) {
     clearInterval(mobileShareCleanupTimer);
     mobileShareCleanupTimer = null;
+  }
+
+  if (mobileShareServer) {
+    mobileShareServer.close();
+    mobileShareServer = null;
+    mobileSharePort = null;
   }
 });

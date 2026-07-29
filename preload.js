@@ -92,8 +92,30 @@ contextBridge.exposeInMainWorld("imageTool", {
     return () => ipcRenderer.removeListener("native-file-drag-error", listener);
   },
 
-  startMobileShare(files, expireHours) {
-    return ipcRenderer.invoke("start-mobile-share", files, expireHours);
+  startMobileShare(files, expireHours, token = "") {
+    return ipcRenderer.invoke("start-mobile-share", files, expireHours, token);
+  },
+
+  getMobileShareStatus() {
+    return ipcRenderer.invoke("get-mobile-share-status");
+  },
+
+  stopMobileShare() {
+    return ipcRenderer.invoke("stop-mobile-share");
+  },
+
+  onMobileApiRequest(callback) {
+    if (typeof callback !== "function") {
+      return () => {};
+    }
+
+    const listener = (_event, message) => callback(message);
+    ipcRenderer.on("mobile-api-request", listener);
+    return () => ipcRenderer.removeListener("mobile-api-request", listener);
+  },
+
+  sendMobileApiResponse(requestId, result) {
+    ipcRenderer.send("mobile-api-response", requestId, result);
   },
 
   sendDiscordWebhook(webhookUrl, files) {

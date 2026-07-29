@@ -1462,6 +1462,40 @@
       padding: 8px 12px;
     }
 
+    .mobile-access-panel {
+      display: grid;
+      gap: 10px;
+      padding: 12px;
+      border: 1px solid #dde2ea;
+      border-radius: 8px;
+      background: #f8faff;
+    }
+
+    .mobile-access-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .mobile-access-head strong {
+      display: block;
+      color: #222831;
+      font-size: 13px;
+    }
+
+    .mobile-access-head span {
+      display: block;
+      margin-top: 3px;
+      color: #7c8493;
+      font-size: 12px;
+    }
+
+    .mobile-access-list {
+      display: grid;
+      gap: 8px;
+    }
+
     .settings-note {
       margin-top: 2px;
       font-size: 12px;
@@ -1547,6 +1581,19 @@
       border-color: #444b57;
       background: #15171b;
       color: #eeeeee;
+    }
+
+    body.dark .mobile-access-panel {
+      border-color: #343a45;
+      background: #181b21;
+    }
+
+    body.dark .mobile-access-head strong {
+      color: #e8ebf0;
+    }
+
+    body.dark .mobile-access-head span {
+      color: #9ca4b2;
     }
 
     body.dark .secret-toggle-button {
@@ -2844,7 +2891,30 @@
               <option value="1">1시간</option>
               <option value="3">3시간</option>
               <option value="6">6시간</option>
+              <option value="168">7일</option>
+              <option value="720">30일</option>
+              <option value="never">만료 없음</option>
             </select>
+          </div>
+          <div class="settings-row">
+            <label for="mobileAutoStartSelect">앱 실행 시 모바일 접속 서버 자동 시작</label>
+            <select id="mobileAutoStartSelect">
+              <option value="off">꺼짐</option>
+              <option value="on">켜짐</option>
+            </select>
+          </div>
+          <div class="mobile-access-panel" id="mobileAccessPanel">
+            <div class="mobile-access-head">
+              <div>
+                <strong id="mobileServerState">모바일 서버: 꺼짐</strong>
+                <span id="mobileServerMeta">포트 4983</span>
+              </div>
+              <button class="filter-button" id="mobileServerStopButton" type="button">서버 끄기</button>
+            </div>
+            <div class="mobile-access-list" id="mobileAccessList">
+              <div class="share-empty">모바일 서버가 켜지면 접속 주소가 표시됩니다.</div>
+            </div>
+            <p class="settings-note">폰 브라우저에서 주소를 연 뒤 Chrome 메뉴에서 홈 화면에 추가하면 다음부터 바로 접속할 수 있습니다. 토큰 없는 접속은 차단됩니다.</p>
           </div>
           <div class="settings-row">
             <label for="loadingModeSelect">초기 로딩 방식</label>
@@ -3240,6 +3310,11 @@
     const statusFolder = document.querySelector("#statusFolder");
     const statusBar = document.querySelector("#statusBar");
     const shareExpireSelect = document.querySelector("#shareExpireSelect");
+    const mobileAutoStartSelect = document.querySelector("#mobileAutoStartSelect");
+    const mobileServerState = document.querySelector("#mobileServerState");
+    const mobileServerMeta = document.querySelector("#mobileServerMeta");
+    const mobileAccessList = document.querySelector("#mobileAccessList");
+    const mobileServerStopButton = document.querySelector("#mobileServerStopButton");
     const loadingModeSelect = document.querySelector("#loadingModeSelect");
     const thumbnailQualitySelect = document.querySelector("#thumbnailQualitySelect");
     const deleteModeSelect = document.querySelector("#deleteModeSelect");
@@ -3285,6 +3360,8 @@
     const discordWebhookKey = "my-image-tool-discord-webhook";
     const discordLinkWebhookKey = "my-image-tool-discord-link-webhook";
     const shareExpireKey = "my-image-tool-share-expire-hours";
+    const mobileAutoStartKey = "my-image-tool-mobile-auto-start";
+    const mobileAccessTokenKey = "my-image-tool-mobile-access-token";
     const loadingModeKey = "my-image-tool-loading-mode";
     const thumbnailQualityKey = "my-image-tool-thumbnail-quality";
     const deleteModeKey = "my-image-tool-delete-mode";
@@ -7635,6 +7712,7 @@
       discordWebhookInput.value = localStorage.getItem(discordWebhookKey) || "";
       discordLinkWebhookInput.value = localStorage.getItem(discordLinkWebhookKey) || "";
       shareExpireSelect.value = localStorage.getItem(shareExpireKey) || "1";
+      mobileAutoStartSelect.value = getMobileAutoStartEnabled() ? "on" : "off";
       loadingModeSelect.value = localStorage.getItem(loadingModeKey) || "thumbnail-first";
       thumbnailQualitySelect.value = localStorage.getItem(thumbnailQualityKey) || "balanced";
       deleteModeSelect.value = localStorage.getItem(deleteModeKey) || "trash";
@@ -7643,6 +7721,7 @@
       applyTheme(localStorage.getItem(themeKey) || "light");
       renderShortcutSettings();
       renderShortcutGuide();
+      refreshMobileShareStatus();
       document.body.classList.add("settings-mode");
       updateSettingsButtonState();
       requestAnimationFrame(() => {
@@ -7689,6 +7768,7 @@
       }
 
       localStorage.setItem(shareExpireKey, shareExpireSelect.value);
+      localStorage.setItem(mobileAutoStartKey, mobileAutoStartSelect.value);
       localStorage.setItem(loadingModeKey, loadingModeSelect.value);
       localStorage.setItem(thumbnailQualityKey, thumbnailQualitySelect.value);
       localStorage.setItem(deleteModeKey, deleteModeSelect.value);
@@ -8003,6 +8083,426 @@
       return false;
     }
 
+    function getMobileAutoStartEnabled() {
+      return localStorage.getItem(mobileAutoStartKey) === "on";
+    }
+
+    function getMobileShareExpireValue() {
+      return localStorage.getItem(shareExpireKey) || shareExpireSelect.value || "1";
+    }
+
+    function getMobileShareExpireLabel(value = getMobileShareExpireValue()) {
+      if (value === "never") {
+        return "만료 없음";
+      }
+
+      const hours = Number(value) || 1;
+
+      if (hours >= 24) {
+        return `${Math.round(hours / 24)}일`;
+      }
+
+      return `${hours}시간`;
+    }
+
+    function createMobileAccessToken() {
+      const bytes = new Uint8Array(24);
+
+      if (crypto?.getRandomValues) {
+        crypto.getRandomValues(bytes);
+      } else {
+        for (let index = 0; index < bytes.length; index += 1) {
+          bytes[index] = Math.floor(Math.random() * 256);
+        }
+      }
+
+      return Array.from(bytes)
+        .map((byte) => byte.toString(16).padStart(2, "0"))
+        .join("");
+    }
+
+    function getMobileAccessToken() {
+      const storedToken = localStorage.getItem(mobileAccessTokenKey) || "";
+
+      if (/^[a-zA-Z0-9_-]{16,96}$/.test(storedToken)) {
+        return storedToken;
+      }
+
+      const nextToken = createMobileAccessToken();
+      localStorage.setItem(mobileAccessTokenKey, nextToken);
+      return nextToken;
+    }
+
+    function setLatestMobileShareUrlFromResult(result) {
+      const urls = Array.isArray(result?.urls) ? result.urls : [];
+      const tailscaleUrl = urls.find((item) => item.type === "tailscale")?.url || "";
+      const localUrl = urls.find((item) => item.type === "local")?.url || "";
+      latestMobileShareUrl = tailscaleUrl || localUrl || urls[0]?.url || "";
+    }
+
+    function getMobileShareExpiryText(expiresAt) {
+      if (expiresAt === null) {
+        return "토큰 만료 없음";
+      }
+
+      if (!expiresAt) {
+        return "토큰 대기 중";
+      }
+
+      const remainingMs = Number(expiresAt) - Date.now();
+
+      if (remainingMs <= 0) {
+        return "토큰 만료됨";
+      }
+
+      const remainingHours = Math.ceil(remainingMs / (60 * 60 * 1000));
+
+      if (remainingHours >= 24) {
+        return `토큰 약 ${Math.ceil(remainingHours / 24)}일 남음`;
+      }
+
+      return `토큰 약 ${remainingHours}시간 남음`;
+    }
+
+    function renderMobileAccessRows(urls = []) {
+      mobileAccessList.innerHTML = "";
+
+      const visibleUrls = urls.filter((item) => item.type !== "pc");
+
+      if (visibleUrls.length === 0) {
+        const message = document.createElement("div");
+        message.className = "share-empty";
+        message.textContent = "모바일에서 접속할 주소를 아직 찾지 못했어요. 같은 와이파이나 Tailscale 연결을 확인해주세요.";
+        mobileAccessList.appendChild(message);
+        return;
+      }
+
+      visibleUrls.forEach((item) => {
+        const row = document.createElement("div");
+        const type = document.createElement("div");
+        const url = document.createElement("div");
+        const copyButton = document.createElement("button");
+
+        row.className = "share-link-row";
+        type.className = "share-link-type";
+        url.className = "share-link-url";
+        copyButton.className = "filter-button";
+        copyButton.type = "button";
+        type.textContent = item.type === "tailscale" ? "Tailscale 접속 주소" : "로컬 접속 주소";
+        url.textContent = item.url;
+        url.title = item.url;
+        copyButton.textContent = "복사";
+        copyButton.addEventListener("click", async () => {
+          const copied = await copyText(item.url);
+          copyButton.textContent = copied ? "복사됨" : "복사 실패";
+          setTimeout(() => {
+            copyButton.textContent = "복사";
+          }, 1200);
+        });
+
+        row.appendChild(type);
+        row.appendChild(url);
+        row.appendChild(copyButton);
+        mobileAccessList.appendChild(row);
+      });
+    }
+
+    function renderMobileShareStatus(status) {
+      if (!mobileServerState || !mobileServerMeta || !mobileAccessList) {
+        return;
+      }
+
+      const running = Boolean(status?.running || status?.ok && status?.urls?.length);
+      const port = status?.port || 4983;
+      const fileCount = status?.fileCount ?? status?.count ?? 0;
+      const sessionCount = status?.sessionCount ?? (status?.token ? 1 : 0);
+      const expiresText = getMobileShareExpiryText(status?.expiresAt);
+
+      mobileServerState.textContent = running ? "모바일 서버: 켜짐" : "모바일 서버: 꺼짐";
+      mobileServerMeta.textContent = running
+        ? `포트 ${port} · 이미지 ${fileCount}장 · 세션 ${sessionCount}개 · ${expiresText}`
+        : `포트 ${port}`;
+      mobileServerStopButton.disabled = !running;
+
+      if (!running) {
+        mobileAccessList.innerHTML = '<div class="share-empty">모바일 서버가 켜지면 접속 주소가 표시됩니다.</div>';
+        return;
+      }
+
+      renderMobileAccessRows(status.urls || []);
+    }
+
+    async function refreshMobileShareStatus() {
+      if (!window.imageTool?.getMobileShareStatus) {
+        renderMobileShareStatus({ ok: false, running: false, port: 4983 });
+        return null;
+      }
+
+      try {
+        const status = await window.imageTool.getMobileShareStatus();
+        setLatestMobileShareUrlFromResult(status);
+        renderMobileShareStatus(status);
+        return status;
+      } catch {
+        renderMobileShareStatus({ ok: false, running: false, port: 4983 });
+        return null;
+      }
+    }
+
+    async function startMobileShareSession({ showModal = false, silent = false } = {}) {
+      if (!window.imageTool?.startMobileShare) {
+        if (!silent) {
+          mobileShareSummary.textContent = "폰 공유는 앱에서만 사용할 수 있어요.";
+        }
+        return null;
+      }
+
+      const shareFiles = getMobileShareFiles();
+
+      if (shareFiles.length === 0) {
+        if (!silent) {
+          mobileShareSummary.textContent = "공유할 이미지가 없어요. 먼저 폴더를 선택해주세요.";
+        }
+        renderMobileShareStatus({ ok: false, running: false, port: 4983 });
+        return null;
+      }
+
+      try {
+        const expireValue = getMobileShareExpireValue();
+        const result = await window.imageTool.startMobileShare(shareFiles.map((file) => ({
+          name: file.name,
+          path: getOriginalFilePath(file),
+          imageId: getImageId(file),
+          size: file.size,
+          lastModified: file.lastModified
+        })), expireValue, getMobileAccessToken());
+
+        if (result?.ok) {
+          setLatestMobileShareUrlFromResult(result);
+          renderMobileShareStatus({
+            ...result,
+            running: true,
+            fileCount: result.count
+          });
+
+          if (!silent && !showModal) {
+            countText.textContent = `모바일 서버를 시작했어요. 주소는 설정 화면에서 복사할 수 있습니다.`;
+          }
+        } else {
+          renderMobileShareStatus({
+            ...result,
+            running: false,
+            port: result?.port || 4983
+          });
+
+          if (!silent) {
+            const message = result?.error || "모바일 서버를 시작하지 못했어요.";
+            if (showModal) {
+              mobileShareSummary.textContent = message;
+            }
+            countText.textContent = message;
+          }
+        }
+
+        if (showModal) {
+          renderMobileShareLinks(result);
+        }
+
+        return result;
+      } catch {
+        const message = "모바일 서버를 시작하지 못했어요.";
+        renderMobileShareStatus({ ok: false, running: false, port: 4983 });
+
+        if (!silent) {
+          if (showModal) {
+            mobileShareSummary.textContent = message;
+          }
+          countText.textContent = message;
+        }
+
+        return null;
+      }
+    }
+
+    function scheduleAutoMobileShareStart() {
+      if (!getMobileAutoStartEnabled() || selectedImageFiles.length === 0) {
+        return;
+      }
+
+      setTimeout(() => {
+        startMobileShareSession({ silent: true });
+      }, 300);
+    }
+
+    function normalizeMobileClassAction(action) {
+      const value = String(action || "");
+      return value === "reject" ? "rejected" : value;
+    }
+
+    function getMobileSessionFileImageId(sessionFile) {
+      if (sessionFile?.imageId) {
+        return String(sessionFile.imageId);
+      }
+
+      const pathValue = getPathKey(sessionFile?.path || "");
+      const matchedFile = selectedImageFiles.find((file) => getPathKey(getOriginalFilePath(file)) === pathValue);
+      return matchedFile ? getImageId(matchedFile) : "";
+    }
+
+    function getMobileFileByImageId(imageId) {
+      return selectedImageFiles.find((file) => getImageId(file) === imageId) || null;
+    }
+
+    function getMobileClassificationState(imageId) {
+      if (getBest().includes(imageId)) {
+        return { status: "best", statusLabel: "베스트" };
+      }
+
+      if (getFavorites().includes(imageId)) {
+        return { status: "favorite", statusLabel: "1군" };
+      }
+
+      if (getSecondary().includes(imageId)) {
+        return { status: "secondary", statusLabel: "2군" };
+      }
+
+      if (getRejected().includes(imageId)) {
+        return { status: "rejected", statusLabel: "버림" };
+      }
+
+      return { status: "unreviewed", statusLabel: "미선별" };
+    }
+
+    function buildMobileStateResponse(payload = {}) {
+      const token = String(payload.token || "");
+      const sessionFiles = Array.isArray(payload.files) ? payload.files : [];
+      const files = sessionFiles.map((sessionFile, index) => {
+        const imageId = getMobileSessionFileImageId(sessionFile);
+        const file = imageId ? getMobileFileByImageId(imageId) : null;
+        const classification = getMobileClassificationState(imageId);
+        const name = file
+          ? file.relativePath || file.webkitRelativePath || file.name
+          : sessionFile?.name || `이미지 ${index + 1}`;
+        const version = encodeURIComponent([
+          sessionFile?.size || file?.size || 0,
+          Math.round(sessionFile?.lastModified || file?.lastModified || 0)
+        ].join("-"));
+
+        return {
+          index,
+          imageId,
+          name,
+          status: classification.status,
+          statusLabel: classification.statusLabel,
+          previewUrl: `/s/${encodeURIComponent(token)}/preview/${index}?v=${version}`,
+          fileUrl: `/s/${encodeURIComponent(token)}/file/${index}?v=${version}`,
+          downloadUrl: `/s/${encodeURIComponent(token)}/download/${index}?v=${version}`
+        };
+      });
+      const currentIndex = Math.max(0, Math.min(Number(payload.currentIndex || 0), Math.max(0, files.length - 1)));
+
+      return {
+        ok: true,
+        files,
+        currentIndex,
+        total: files.length
+      };
+    }
+
+    function selectMobileImageInPc(imageId) {
+      const visibleIndex = getVisibleIndexById(imageId);
+
+      selectedImageIds.clear();
+      selectedImageIds.add(imageId);
+
+      if (visibleIndex !== -1) {
+        currentImageIndex = visibleIndex;
+        setSelectionAnchor(visibleIndex);
+        refreshSelectedCardStates();
+        showCurrentImage();
+        return true;
+      }
+
+      setSelectionAnchor(null);
+      refreshSelectedCardStates();
+      return false;
+    }
+
+    function classifyMobileImage(payload = {}) {
+      const action = normalizeMobileClassAction(payload.action);
+      const imageId = String(payload.imageId || "");
+      const file = getMobileFileByImageId(imageId);
+
+      if (!file) {
+        return { ok: false, error: "분류할 이미지를 PC 목록에서 찾지 못했어요." };
+      }
+
+      if (!["best", "favorite", "secondary", "rejected"].includes(action)) {
+        return { ok: false, error: "지원하지 않는 분류입니다." };
+      }
+
+      selectMobileImageInPc(imageId);
+
+      if (action === "best") {
+        toggleBestForFiles([file]);
+      } else {
+        applyClassificationToFiles([file], action);
+        refreshAfterClassification([file], true);
+      }
+
+      updateStats();
+
+      if (fullscreenViewer.classList.contains("is-open")) {
+        updateFullscreenImage();
+      }
+
+      if (compareViewer.classList.contains("is-open")) {
+        renderCompareView();
+      }
+
+      const classification = getMobileClassificationState(imageId);
+      countText.textContent = `모바일에서 ${classification.statusLabel} 처리했어요.`;
+      return { ok: true, imageId, ...classification };
+    }
+
+    function getUndoRestoredImageId(action) {
+      if (action?.type === "batch") {
+        return action.items?.[0]?.before?.imageId || "";
+      }
+
+      return action?.imageId || "";
+    }
+
+    function undoMobileAction() {
+      const lastAction = actionHistory[actionHistory.length - 1];
+      const restoredImageId = getUndoRestoredImageId(lastAction);
+
+      if (!lastAction) {
+        return { ok: false, error: "되돌릴 작업이 없어요." };
+      }
+
+      undoLastAction();
+      const classification = restoredImageId ? getMobileClassificationState(restoredImageId) : {};
+      countText.textContent = "모바일 분류 작업을 되돌렸어요.";
+      return { ok: true, restoredImageId, ...classification };
+    }
+
+    async function handleMobileApiRequest(payload = {}) {
+      if (payload.type === "state") {
+        return buildMobileStateResponse(payload);
+      }
+
+      if (payload.type === "classify") {
+        return classifyMobileImage(payload);
+      }
+
+      if (payload.type === "undo") {
+        return undoMobileAction();
+      }
+
+      return { ok: false, error: "지원하지 않는 모바일 요청입니다." };
+    }
+
     function renderMobileShareLinks(result) {
       mobileShareLinkList.innerHTML = "";
       mobileShareQr.innerHTML = "";
@@ -8134,23 +8634,7 @@
         return;
       }
 
-      const shareFiles = getMobileShareFiles();
-
-      if (shareFiles.length === 0) {
-        mobileShareSummary.textContent = "공유할 이미지가 없어요. 먼저 폴더를 선택해주세요.";
-        return;
-      }
-
-      try {
-        const expireHours = Number(localStorage.getItem(shareExpireKey) || shareExpireSelect.value || "1");
-        const result = await window.imageTool.startMobileShare(shareFiles.map((file) => ({
-          name: file.name,
-          path: getOriginalFilePath(file)
-        })), expireHours);
-        renderMobileShareLinks(result);
-      } catch {
-        mobileShareSummary.textContent = "공유 링크를 만들지 못했어요. 앱을 다시 켠 뒤 한 번 더 시도해주세요.";
-      }
+      await startMobileShareSession({ showModal: true });
     }
 
     function getTagTargetFiles(currentFile) {
@@ -10928,6 +11412,7 @@
       renderGallery();
       prepareBackgroundPreloadQueue();
       scheduleBackgroundPreload(250);
+      scheduleAutoMobileShareStart();
     }
 
     function mergeImageFiles(existingFiles, incomingFiles) {
@@ -12554,6 +13039,41 @@
       sendMobileShareLinkToDiscord();
     });
 
+    shareExpireSelect.addEventListener("change", () => {
+      localStorage.setItem(shareExpireKey, shareExpireSelect.value);
+      countText.textContent = `폰 공유 만료 시간을 ${getMobileShareExpireLabel()}로 저장했어요.`;
+
+      if (getMobileAutoStartEnabled() && selectedImageFiles.length > 0) {
+        startMobileShareSession({ silent: true });
+      }
+    });
+
+    mobileAutoStartSelect.addEventListener("change", () => {
+      localStorage.setItem(mobileAutoStartKey, mobileAutoStartSelect.value);
+
+      if (getMobileAutoStartEnabled()) {
+        countText.textContent = "앱 실행 시 모바일 접속 서버 자동 시작을 켰어요.";
+        startMobileShareSession({ silent: selectedImageFiles.length > 0 });
+      } else {
+        countText.textContent = "앱 실행 시 모바일 접속 서버 자동 시작을 껐어요.";
+      }
+    });
+
+    mobileServerStopButton.addEventListener("click", async () => {
+      if (!window.imageTool?.stopMobileShare) {
+        countText.textContent = "모바일 서버 제어는 앱에서만 사용할 수 있어요.";
+        return;
+      }
+
+      try {
+        const status = await window.imageTool.stopMobileShare();
+        renderMobileShareStatus(status);
+        countText.textContent = "모바일 서버를 껐어요.";
+      } catch {
+        countText.textContent = "모바일 서버를 끄지 못했어요.";
+      }
+    });
+
     discordSettingsButton.addEventListener("click", () => {
       manageMenu.open = false;
       openDiscordSettings();
@@ -13302,6 +13822,8 @@
     renderFolderFilter();
     renderModelList();
     renderInitialEmptyState();
+    shareExpireSelect.value = localStorage.getItem(shareExpireKey) || "1";
+    mobileAutoStartSelect.value = getMobileAutoStartEnabled() ? "on" : "off";
     applyThumbSize(thumbSize);
     applyTheme(localStorage.getItem(themeKey) || "light");
     renderDebugPanel();
@@ -13314,12 +13836,30 @@
     updateUnreviewedHighlightButton();
     updateStatusBar();
     updateCompareShortcutGuide();
+    refreshMobileShareStatus();
     loadAppVersionLabel();
     window.imageTool?.onImageFolderLoadProgress?.(updateFolderLoadProgress);
     window.imageTool?.onNativeFileDragError?.((message) => {
       const text = message || "원본 파일 드래그를 시작하지 못했어요.";
       logNativeDragDebug("native file drag error", { message: text });
       countText.textContent = text;
+    });
+    window.imageTool?.onMobileApiRequest?.(async (message) => {
+      const requestId = message?.requestId || "";
+
+      if (!requestId || !window.imageTool?.sendMobileApiResponse) {
+        return;
+      }
+
+      try {
+        const result = await handleMobileApiRequest(message.payload || {});
+        window.imageTool.sendMobileApiResponse(requestId, result);
+      } catch (error) {
+        window.imageTool.sendMobileApiResponse(requestId, {
+          ok: false,
+          error: error?.message || "모바일 요청 처리 중 오류가 발생했어요."
+        });
+      }
     });
     loadLastFolder();
   </script>
