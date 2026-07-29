@@ -17,6 +17,20 @@ contextBridge.exposeInMainWorld("imageTool", {
     return ipcRenderer.invoke("select-image-folder");
   },
 
+  selectImageFolders() {
+    return ipcRenderer.invoke("select-image-folders");
+  },
+
+  onImageFolderLoadProgress(callback) {
+    if (typeof callback !== "function") {
+      return () => {};
+    }
+
+    const listener = (_event, progress) => callback(progress);
+    ipcRenderer.on("image-folder-load-progress", listener);
+    return () => ipcRenderer.removeListener("image-folder-load-progress", listener);
+  },
+
   loadImageFolder(folderPath) {
     return ipcRenderer.invoke("load-image-folder", folderPath);
   },
@@ -49,12 +63,33 @@ contextBridge.exposeInMainWorld("imageTool", {
     return ipcRenderer.invoke("get-thumbnail-path", file);
   },
 
+  getImageDimensions(file) {
+    return ipcRenderer.invoke("get-image-dimensions", file);
+  },
+
   clearThumbnailCache() {
     return ipcRenderer.invoke("clear-thumbnail-cache");
   },
 
   copyImage(filePath) {
     return ipcRenderer.invoke("copy-image", filePath);
+  },
+
+  startNativeFileDrag(filePathOrPayload, iconPath = "") {
+    const payload = typeof filePathOrPayload === "string"
+      ? { filePath: filePathOrPayload, thumbnailPath: iconPath }
+      : filePathOrPayload;
+    ipcRenderer.send("start-native-file-drag", payload);
+  },
+
+  onNativeFileDragError(callback) {
+    if (typeof callback !== "function") {
+      return () => {};
+    }
+
+    const listener = (_event, message) => callback(message);
+    ipcRenderer.on("native-file-drag-error", listener);
+    return () => ipcRenderer.removeListener("native-file-drag-error", listener);
   },
 
   startMobileShare(files, expireHours) {

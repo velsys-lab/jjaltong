@@ -19,6 +19,7 @@ let latestMobileShareToken = null;
 const mobileShareSessions = new Map();
 const mobileShareSessionTtlMs = 60 * 60 * 1000;
 let mobileShareCleanupTimer = null;
+let mainWindow = null;
 
 function getCachePath() {
   return path.join(app.getPath("userData"), "cache", "metadata.json");
@@ -35,6 +36,25 @@ function getFileCacheKey(file) {
 function getThumbnailPath(file) {
   const key = crypto.createHash("sha1").update(getFileCacheKey(file)).digest("hex");
   return path.join(getThumbnailDir(), `${key}.png`);
+}
+
+function sendNativeFileDragError(webContents, message) {
+  webContents.send("native-file-drag-error", message);
+}
+
+function getNativeDragIcon(filePath, thumbnailPath) {
+  const iconCandidates = [thumbnailPath, filePath]
+    .filter((candidate) => candidate && path.isAbsolute(candidate) && fss.existsSync(candidate));
+
+  for (const candidate of iconCandidates) {
+    const icon = nativeImage.createFromPath(candidate);
+
+    if (!icon.isEmpty()) {
+      return icon;
+    }
+  }
+
+  return nativeImage.createEmpty();
 }
 
 function getMimeType(filePath) {
@@ -554,7 +574,11 @@ async function collectImages(folderPath, rootFolderPath = folderPath, rootLabel 
     const fullPath = path.join(folderPath, entry.name);
 
     if (entry.isDirectory()) {
-      files.push(...await collectImages(fullPath, rootFolderPath, rootLabel));
+      try {
+        files.push(...await collectImages(fullPath, rootFolderPath, rootLabel));
+      } catch {
+        // Skip folders that disappear or cannot be read while keeping the rest of the load going.
+      }
       continue;
     }
 
@@ -562,13 +586,21 @@ async function collectImages(folderPath, rootFolderPath = folderPath, rootLabel 
       continue;
     }
 
-    const stat = await fs.stat(fullPath);
+    let stat;
+
+    try {
+      stat = await fs.stat(fullPath);
+    } catch {
+      continue;
+    }
 
     files.push({
       name: entry.name,
       path: fullPath,
       relativePath: path.join(rootLabel, path.relative(rootFolderPath, fullPath)),
       rootFolderPath,
+      sourceFolder: rootFolderPath,
+      sourceFolderName: rootLabel,
       size: stat.size,
       lastModified: stat.mtimeMs,
       type: `image/${path.extname(entry.name).slice(1).replace("jpg", "jpeg")}`
@@ -578,18 +610,83 @@ async function collectImages(folderPath, rootFolderPath = folderPath, rootLabel 
   return files;
 }
 
-async function collectImagesFromFolders(folderPaths) {
+async function collectImagesFromFolders(folderPaths, onProgress = () => {}) {
   const files = [];
+  const seenPaths = new Set();
+  const loadedFolderPaths = [];
+  const failedFolderPaths = [];
+  const seenFolderPaths = new Set();
+  const uniqueFolderPaths = folderPaths.filter(Boolean).filter((folderPath) => {
+    const key = path.resolve(folderPath).toLowerCase();
 
-  for (const folderPath of folderPaths) {
-    files.push(...await collectImages(folderPath));
+    if (seenFolderPaths.has(key)) {
+      return false;
+    }
+
+    seenFolderPaths.add(key);
+    return true;
+  });
+
+  for (let index = 0; index < uniqueFolderPaths.length; index += 1) {
+    const folderPath = uniqueFolderPaths[index];
+    const folderName = path.basename(folderPath);
+
+    try {
+      const stat = await fs.stat(folderPath);
+
+      if (!stat.isDirectory()) {
+        throw new Error("Not a directory");
+      }
+
+      onProgress({
+        index: index + 1,
+        total: uniqueFolderPaths.length,
+        folderPath,
+        folderName,
+        fileCount: files.length,
+        phase: "reading"
+      });
+
+      const folderFiles = await collectImages(folderPath);
+
+      folderFiles.forEach((file) => {
+        const key = path.resolve(file.path).toLowerCase();
+
+        if (seenPaths.has(key)) {
+          return;
+        }
+
+        seenPaths.add(key);
+        files.push(file);
+      });
+
+      loadedFolderPaths.push(folderPath);
+      onProgress({
+        index: index + 1,
+        total: uniqueFolderPaths.length,
+        folderPath,
+        folderName,
+        fileCount: files.length,
+        phase: "done"
+      });
+    } catch {
+      failedFolderPaths.push(folderPath);
+      onProgress({
+        index: index + 1,
+        total: uniqueFolderPaths.length,
+        folderPath,
+        folderName,
+        fileCount: files.length,
+        phase: "failed"
+      });
+    }
   }
 
-  return files;
+  return { files, folderPaths: loadedFolderPaths, failedFolderPaths };
 }
 
 function createWindow() {
-  const window = new BrowserWindow({
+  mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
     minWidth: 980,
@@ -602,7 +699,10 @@ function createWindow() {
     }
   });
 
-  window.loadFile("index.html");
+  mainWindow.loadFile("index.html");
+  mainWindow.on("closed", () => {
+    mainWindow = null;
+  });
 }
 
 app.whenReady().then(async () => {
@@ -612,8 +712,31 @@ app.whenReady().then(async () => {
     return app.getVersion();
   });
 
-  ipcMain.handle("select-image-folder", async () => {
-    const result = await dialog.showOpenDialog({
+  ipcMain.handle("select-image-folder", async (event) => {
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: "이미지 폴더 선택",
+      properties: ["openDirectory"]
+    });
+
+    if (result.canceled || result.filePaths.length === 0) {
+      return null;
+    }
+
+    const folderPaths = result.filePaths;
+    const collected = await collectImagesFromFolders(folderPaths, (progress) => {
+      event.sender.send("image-folder-load-progress", progress);
+    });
+
+    if (collected.folderPaths.length === 0 && collected.failedFolderPaths.length > 0) {
+      return null;
+    }
+
+    return { folderPath: folderPaths[0], folderPaths: collected.folderPaths, files: collected.files, failedFolderPaths: collected.failedFolderPaths };
+  });
+
+  ipcMain.handle("select-image-folders", async (event) => {
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: "여러 이미지 폴더 선택",
       properties: ["openDirectory", "multiSelections"]
     });
 
@@ -622,12 +745,18 @@ app.whenReady().then(async () => {
     }
 
     const folderPaths = result.filePaths;
-    const files = await collectImagesFromFolders(folderPaths);
+    const collected = await collectImagesFromFolders(folderPaths, (progress) => {
+      event.sender.send("image-folder-load-progress", progress);
+    });
 
-    return { folderPath: folderPaths[0], folderPaths, files };
+    if (collected.folderPaths.length === 0 && collected.failedFolderPaths.length > 0) {
+      return null;
+    }
+
+    return { folderPath: collected.folderPaths[0] || folderPaths[0], folderPaths: collected.folderPaths, files: collected.files, failedFolderPaths: collected.failedFolderPaths };
   });
 
-  ipcMain.handle("load-image-folder", async (_event, folderPathValue) => {
+  ipcMain.handle("load-image-folder", async (event, folderPathValue) => {
     const folderPaths = Array.isArray(folderPathValue)
       ? folderPathValue.filter(Boolean)
       : folderPathValue
@@ -638,8 +767,15 @@ app.whenReady().then(async () => {
       return null;
     }
 
-    const files = await collectImagesFromFolders(folderPaths);
-    return { folderPath: folderPaths[0], folderPaths, files };
+    const collected = await collectImagesFromFolders(folderPaths, (progress) => {
+      event.sender.send("image-folder-load-progress", progress);
+    });
+
+    if (collected.folderPaths.length === 0 && collected.failedFolderPaths.length > 0) {
+      return null;
+    }
+
+    return { folderPath: collected.folderPaths[0] || folderPaths[0], folderPaths: collected.folderPaths, files: collected.files, failedFolderPaths: collected.failedFolderPaths };
   });
 
   ipcMain.handle("read-file-buffer", async (_event, filePath) => {
@@ -685,6 +821,41 @@ app.whenReady().then(async () => {
     return createThumbnail(file);
   });
 
+  ipcMain.handle("get-image-dimensions", async (_event, file) => {
+    const filePath = String(file?.path || "");
+
+    if (!filePath || !path.isAbsolute(filePath)) {
+      return { ok: false, reason: "missing-path" };
+    }
+
+    if (!imageExtensions.has(path.extname(filePath).toLowerCase())) {
+      return { ok: false, reason: "unsupported-extension" };
+    }
+
+    if (!fss.existsSync(filePath) || !fss.statSync(filePath).isFile()) {
+      return { ok: false, reason: "missing-file" };
+    }
+
+    const image = nativeImage.createFromPath(filePath);
+
+    if (image.isEmpty()) {
+      return { ok: false, reason: "empty-image" };
+    }
+
+    const size = image.getSize();
+
+    if (!size.width || !size.height) {
+      return { ok: false, reason: "invalid-size" };
+    }
+
+    return {
+      ok: true,
+      width: size.width,
+      height: size.height,
+      source: "native-image"
+    };
+  });
+
   ipcMain.handle("clear-thumbnail-cache", async () => {
     await fs.rm(getThumbnailDir(), { recursive: true, force: true });
     return true;
@@ -712,6 +883,35 @@ app.whenReady().then(async () => {
 
     clipboard.writeImage(image);
     return true;
+  });
+
+  ipcMain.on("start-native-file-drag", (event, payload = {}) => {
+    try {
+      const filePath = String(payload.filePath || "");
+      const thumbnailPath = String(payload.thumbnailPath || "");
+
+      if (!filePath || !path.isAbsolute(filePath)) {
+        sendNativeFileDragError(event.sender, "원본 파일 경로를 찾지 못했어요.");
+        return;
+      }
+
+      if (!imageExtensions.has(path.extname(filePath).toLowerCase())) {
+        sendNativeFileDragError(event.sender, "지원하지 않는 이미지 파일입니다.");
+        return;
+      }
+
+      if (!fss.existsSync(filePath) || !fss.statSync(filePath).isFile()) {
+        sendNativeFileDragError(event.sender, "원본 파일이 없거나 접근할 수 없어요.");
+        return;
+      }
+
+      event.sender.startDrag({
+        file: filePath,
+        icon: getNativeDragIcon(filePath, thumbnailPath)
+      });
+    } catch (error) {
+      sendNativeFileDragError(event.sender, "원본 파일 드래그를 시작하지 못했어요.");
+    }
   });
 
   ipcMain.handle("start-mobile-share", async (_event, files, expireHours = 1) => {

@@ -296,6 +296,10 @@
       border-bottom-color: #343a45;
     }
 
+    body.dark .tag-filter-actions {
+      border-top-color: #343a45;
+    }
+
     body.dark .tag-condition {
       background: #171a20;
     }
@@ -305,6 +309,12 @@
     }
 
     body.dark .filter-button.is-active {
+      border-color: #5d93ff;
+      background: #276ef1;
+      color: #ffffff;
+    }
+
+    body.dark .tag-filter-apply {
       border-color: #5d93ff;
       background: #276ef1;
       color: #ffffff;
@@ -482,6 +492,15 @@
       user-select: none;
     }
 
+    .card *,
+    .card img,
+    .card .name,
+    .classification-toggle-badge,
+    .best-badge,
+    .source-type-badge {
+      user-select: none;
+    }
+
     .card.is-selected {
       border-color: #276ef1;
       box-shadow:
@@ -618,7 +637,6 @@
       object-position: center;
       background: #f0f1f3;
       user-select: none;
-      -webkit-user-drag: none;
     }
 
     .name {
@@ -1156,7 +1174,7 @@
       left: 0;
       width: min(520px, calc(100vw - 48px));
       max-height: 520px;
-      overflow-y: auto;
+      overflow: hidden;
       padding: 12px;
       border: 1px solid #d6d9df;
       border-radius: 8px;
@@ -1206,6 +1224,9 @@
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
       gap: 4px;
+      max-height: min(330px, 48vh);
+      overflow-y: auto;
+      padding-right: 2px;
     }
 
     .tag-filter-option {
@@ -1232,6 +1253,29 @@
       padding: 8px;
       color: #777;
       font-size: 13px;
+    }
+
+    .tag-filter-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid #eeeeee;
+      background: inherit;
+    }
+
+    .tag-filter-actions .filter-button {
+      min-width: 72px;
+    }
+
+    .tag-filter-apply {
+      border-color: #276ef1;
+      background: #276ef1;
+      color: #ffffff;
+    }
+
+    .tag-filter-apply:hover {
+      background: #1f5dcc;
     }
 
     .modal {
@@ -2680,18 +2724,21 @@
     <div class="top-bar">
       <div class="toolbar-row">
         <label class="folder-button" for="folderInput">이미지 폴더 선택</label>
+        <button class="filter-button" id="multiFolderButton" type="button">여러 폴더 열기</button>
+        <button class="filter-button" id="addFolderButton" type="button">폴더 추가</button>
         <input id="folderInput" type="file" accept="image/*" webkitdirectory multiple>
         <div class="count" id="countText">아직 선택한 이미지가 없어요.</div>
       </div>
       <div class="toolbar-row">
         <span class="toolbar-label">필터</span>
         <input class="search-input" id="searchInput" type="search" placeholder="검색: 파일명, 태그, 모델, 프롬프트">
-        <button class="filter-button" id="favoriteFilterButton" type="button">1군만 보기</button>
         <button class="filter-button" id="bestFilterButton" type="button">베스트 보기</button>
+        <button class="filter-button" id="favoriteFilterButton" type="button">1군만 보기</button>
         <button class="filter-button" id="secondaryFilterButton" type="button">2군만 보기</button>
         <button class="filter-button" id="hideRejectedButton" type="button">버림 숨기기</button>
         <button class="filter-button" id="rejectedOnlyButton" type="button">버림만 보기</button>
         <button class="filter-button" id="unreviewedButton" type="button">미선별만 보기</button>
+        <button class="filter-button" id="redOnlyButton" type="button">Red만 보기</button>
         <button class="filter-button" id="unreviewedHighlightButton" type="button">미선별 강조</button>
         <div class="tag-filter-wrap" id="tagFilter">
           <button class="tag-filter" id="tagFilterButton" type="button">태그 설정</button>
@@ -2700,7 +2747,16 @@
         <select class="tag-filter" id="modelFilter">
           <option value="">모델 선택</option>
         </select>
+        <select class="tag-filter" id="folderFilter">
+          <option value="">폴더 전체</option>
+        </select>
         <select class="tag-filter" id="sizeFilter" title="해상도 필터는 파일 용량이 아니라 이미지의 긴 변 픽셀 기준입니다."></select>
+        <select class="tag-filter" id="orientationFilter" title="비율 필터는 이미지의 가로/세로 픽셀 비율 기준입니다.">
+          <option value="">비율 전체</option>
+          <option value="landscape">가로형</option>
+          <option value="portrait">세로형</option>
+          <option value="square">정사각형</option>
+        </select>
         <select class="tag-filter" id="sourceTypeFilter">
           <option value="">분류 전체</option>
           <option value="work">작업물</option>
@@ -3113,6 +3169,7 @@
     const openLocationButton = document.querySelector("#openLocationButton");
     const hideRejectedButton = document.querySelector("#hideRejectedButton");
     const hideRedButton = document.querySelector("#hideRedButton");
+    const redOnlyButton = document.querySelector("#redOnlyButton");
     const rejectedOnlyButton = document.querySelector("#rejectedOnlyButton");
     const statsText = document.querySelector("#statsText");
     const progressText = document.querySelector("#progressText");
@@ -3134,7 +3191,9 @@
     const tagModalCloseButton = document.querySelector("#tagModalCloseButton");
     const tagList = document.querySelector("#tagList");
     const modelFilter = document.querySelector("#modelFilter");
+    const folderFilter = document.querySelector("#folderFilter");
     const sizeFilter = document.querySelector("#sizeFilter");
+    const orientationFilter = document.querySelector("#orientationFilter");
     const sourceTypeFilter = document.querySelector("#sourceTypeFilter");
     const viewerSourceTypeSelect = document.querySelector("#viewerSourceTypeSelect");
     const fullscreenSourceTypeSelect = document.querySelector("#fullscreenSourceTypeSelect");
@@ -3145,6 +3204,8 @@
     const findDuplicatesButton = document.querySelector("#findDuplicatesButton");
     const duplicateOnlyButton = document.querySelector("#duplicateOnlyButton");
     const mobileShareButton = document.querySelector("#mobileShareButton");
+    const multiFolderButton = document.querySelector("#multiFolderButton");
+    const addFolderButton = document.querySelector("#addFolderButton");
     const manageMenu = document.querySelector("#manageMenu");
     const discordSettingsButton = document.querySelector("#discordSettingsButton");
     const discordSendButton = document.querySelector("#discordSendButton");
@@ -3202,6 +3263,22 @@
     const tagListKey = "my-image-tool-tag-list";
     const modelTagRulesKey = "my-image-tool-model-tag-rules";
     const lastFolderKey = "my-image-tool-last-folder";
+    const savedFolderMemoryKeys = [
+      lastFolderKey,
+      "lastFolder",
+      "lastFolderPath",
+      "lastFolders",
+      "selectedFolder",
+      "selectedFolders",
+      "currentFolder",
+      "recentFolder",
+      "recentFolders",
+      "autoOpenFolder",
+      "savedFolderPath",
+      "lastOpenedFolder",
+      "multiFolderSelection",
+      "lastSelectedFolders"
+    ];
     const sortKey = "my-image-tool-sort";
     const themeKey = "my-image-tool-theme";
     const thumbSizeKey = "my-image-tool-thumb-size";
@@ -3245,6 +3322,7 @@
     let showOnlySecondary = false;
     let hideRejected = true;
     let hideRed = true;
+    let showOnlyRed = false;
     let showOnlyRejected = false;
     let showOnlyUnreviewed = false;
     let showOnlyDuplicates = false;
@@ -3252,8 +3330,12 @@
     let highlightUnreviewed = localStorage.getItem(unreviewedHighlightKey) === "true";
     let selectedTags = new Set();
     let tagFilterMode = "or";
+    let stagedTagFilterTags = new Set();
+    let stagedTagFilterMode = "or";
     let selectedModel = "";
+    let selectedSourceFolder = "";
     let selectedSizeFilter = "";
+    let selectedOrientationFilter = "";
     let selectedSourceType = "";
     let sortMode = localStorage.getItem(sortKey) || "name-asc";
     const allowedSortModes = new Set(["name-asc", "name-desc", "newest", "oldest", "size-desc", "size-asc"]);
@@ -3266,10 +3348,14 @@
     let currentImageIndex = 0;
     let selectedImageIds = new Set();
     let lastSelectedImageIndex = null;
+    let selectionAnchorIndex = null;
+    let selectionAnchorImageId = "";
     let renderedGalleryCount = 0;
     let gallerySpacer = null;
     let latestMobileShareUrl = "";
     let currentFolderLabel = "폴더 없음";
+    let currentFolderTitle = "폴더 없음";
+    let currentFolderPaths = [];
     let metadataScanLabel = "스캔 대기";
     let metadataScanTimer = null;
     let promptSearchScanTimer = null;
@@ -3302,6 +3388,17 @@
     let pendingNewTagSourceId = "";
     let DEBUG_MODE = localStorage.getItem(debugModeKey) === "true";
     let lastUserActivityAt = Date.now();
+    let scrollFrameId = null;
+    let pendingScrollTop = 0;
+    let renderContinuationFrameId = null;
+    let folderDebugLastLogAt = 0;
+    let scrollDebugLastLogAt = 0;
+    let orientationDimensionScanTimer = null;
+    let orientationDimensionScanBusy = false;
+    let orientationDimensionScanRun = 0;
+    let dragSelectionMoveHandler = null;
+    let dragSelectionUpHandler = null;
+    let dragSelectionCancelHandler = null;
     let tagRefreshTimer = null;
     let tagsCache = null;
     let tagListCache = null;
@@ -3318,6 +3415,10 @@
     const modelCache = new Map();
     const promptSearchCache = new Map();
     const imageSizeCache = new Map();
+    const imageDimensionCache = new Map();
+    const imageDimensionPromises = new Map();
+    const imageDimensionFailed = new Set();
+    const pendingOrientationDimensionFiles = new Map();
     const duplicateGroupCache = new Map();
     let showRawMetadata = false;
     let fullscreenZoom = 1;
@@ -3327,7 +3428,12 @@
     const SINGLE_CLICK_DELAY_MS = 180;
     const DRAG_SELECT_THRESHOLD = 5;
     const ENABLE_DRAG_SELECT = true;
+    const DEBUG_SELECTION = false;
+    const DEBUG_DRAG_SELECT = false;
     const DEBUG_DBLCLICK = false;
+    const DEBUG_METADATA = false;
+    const DEBUG_NATIVE_DRAG = false;
+    const DEBUG_ORIENTATION_FILTER = false;
     const newTagDebugLines = [];
     const DEFAULT_KEYMAP = {
       best: { primary: "B", secondary: "4" },
@@ -3371,6 +3477,71 @@
       }, { root: mainArea, rootMargin: "900px 0px" })
       : null;
 
+    function debugLog(scope, message, data = {}, throttleMs = 0) {
+      if (!DEBUG_MODE) {
+        return;
+      }
+
+      const now = Date.now();
+
+      if (scope === "scroll" && throttleMs > 0 && now - scrollDebugLastLogAt < throttleMs) {
+        return;
+      }
+
+      if (scope === "folder" && throttleMs > 0 && now - folderDebugLastLogAt < throttleMs) {
+        return;
+      }
+
+      if (scope === "scroll") {
+        scrollDebugLastLogAt = now;
+      }
+
+      if (scope === "folder") {
+        folderDebugLastLogAt = now;
+      }
+
+      console.debug(`[${scope}] ${message}`, data);
+    }
+
+    function logMetadataDebug(message, data = {}) {
+      if (!DEBUG_METADATA && !DEBUG_MODE) {
+        return;
+      }
+
+      console.debug("[metadata]", message, data);
+    }
+
+    function logNativeDragDebug(message, data = {}) {
+      if (!DEBUG_NATIVE_DRAG && !DEBUG_MODE) {
+        return;
+      }
+
+      console.debug("[native-drag]", message, data);
+    }
+
+    function logOrientationFilterDebug(message, data = {}) {
+      if (!DEBUG_ORIENTATION_FILTER && !DEBUG_MODE) {
+        return;
+      }
+
+      console.debug("[orientation-filter]", message, data);
+    }
+
+    function isCardDragTarget(target) {
+      return Boolean(target?.closest?.(".image-card"));
+    }
+
+    function shouldIgnoreNativeCardDrag(target) {
+      return Boolean(target?.closest?.(
+        "button, input, textarea, select, option, label, summary, details, [contenteditable='true'], " +
+        "#cardContextMenu, .context-menu, .tag-filter-menu, .tag-button, .classification-toggle-badge, .best-badge"
+      ));
+    }
+
+    function shouldStartBlockSelection(target) {
+      return Boolean(target?.closest?.("#gallery")) && !isCardDragTarget(target);
+    }
+
     function resetLoadedImages() {
       stopBackgroundPreload();
       imageUrlCache.forEach((url) => {
@@ -3385,9 +3556,14 @@
       modelCache.clear();
       promptSearchCache.clear();
       imageSizeCache.clear();
+      imageDimensionCache.clear();
+      imageDimensionPromises.clear();
+      imageDimensionFailed.clear();
+      pendingOrientationDimensionFiles.clear();
       duplicateGroupCache.clear();
       selectedImageIds.clear();
-      lastSelectedImageIndex = null;
+      setSelectionAnchor(null);
+      selectionAnchorIndex = null;
       backgroundPreloadIndex = 0;
       backgroundPreloadFiles = [];
       metadataScanDone = 0;
@@ -3396,6 +3572,16 @@
         clearTimeout(metadataScanDoneTimer);
         metadataScanDoneTimer = null;
       }
+      if (renderContinuationFrameId) {
+        cancelAnimationFrame(renderContinuationFrameId);
+        renderContinuationFrameId = null;
+      }
+      if (orientationDimensionScanTimer) {
+        clearTimeout(orientationDimensionScanTimer);
+        orientationDimensionScanTimer = null;
+      }
+      orientationDimensionScanRun += 1;
+      orientationDimensionScanBusy = false;
       updateMetadataScanStatus();
       actionHistory = [];
     }
@@ -3764,6 +3950,7 @@
       statusClassified.textContent = `1군 ${favoriteCount} · 2군 ${secondaryCount} · 버림 ${rejectedCount} · 태그 ${taggedCount}`;
       statusScan.textContent = metadataScanLabel;
       statusFolder.textContent = currentFolderLabel;
+      statusFolder.title = currentFolderTitle;
     }
 
     function updateHideRedButton() {
@@ -3772,6 +3959,13 @@
       hideRedButton.classList.toggle("is-red-hidden", hideRed);
       hideRedButton.textContent = hideRed ? "red 보이기" : "red 숨기기";
       hideRedButton.title = hideRed ? "red 태그 이미지는 숨겨진 상태" : "red 태그 이미지가 보이는 상태";
+    }
+
+    function updateRedOnlyButton() {
+      redOnlyButton.classList.toggle("is-active", showOnlyRed);
+      redOnlyButton.classList.toggle("is-red-visible", showOnlyRed);
+      redOnlyButton.textContent = showOnlyRed ? "Red 전체 보기" : "Red만 보기";
+      redOnlyButton.title = "red 태그가 붙은 이미지만 표시합니다.";
     }
 
     function updateHideRejectedButton() {
@@ -3864,6 +4058,68 @@
       return type === "gpt" ? "GPT" : type === "reference" ? "참고" : "작업물";
     }
 
+    function getSourceFolder(file) {
+      return file?.sourceFolder || file?.rootFolderPath || "";
+    }
+
+    function getSourceFolderName(file) {
+      const folderPath = getSourceFolder(file);
+      return file?.sourceFolderName || (folderPath ? folderPath.replace(/\\/g, "/").split("/").filter(Boolean).pop() : "") || "폴더 없음";
+    }
+
+    function normalizeLoadedImageFiles(files) {
+      const seenPaths = new Set();
+
+      return files.map((file) => {
+        const sourceFolder = getSourceFolder(file);
+        const fallbackFolder = file.webkitRelativePath
+          ? file.webkitRelativePath.split("/").filter(Boolean)[0] || ""
+          : "";
+        const normalizedFile = file;
+
+        if (!normalizedFile.sourceFolder) {
+          normalizedFile.sourceFolder = sourceFolder || fallbackFolder;
+        }
+
+        if (!normalizedFile.sourceFolderName) {
+          normalizedFile.sourceFolderName = getSourceFolderName(normalizedFile);
+        }
+
+        return normalizedFile;
+      }).filter((file) => {
+        const key = (file.path || file.webkitRelativePath || file.name || "").toLowerCase();
+
+        if (!key || seenPaths.has(key)) {
+          return false;
+        }
+
+        seenPaths.add(key);
+        return true;
+      });
+    }
+
+    function getSourceFolderOptions() {
+      const folders = new Map();
+
+      selectedImageFiles.forEach((file) => {
+        const folderPath = getSourceFolder(file);
+
+        if (!folderPath || folders.has(folderPath)) {
+          return;
+        }
+
+        folders.set(folderPath, getSourceFolderName(file));
+      });
+
+      return [...folders.entries()]
+        .map(([pathValue, name]) => ({ path: pathValue, name }))
+        .sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path));
+    }
+
+    function matchesSourceFolderFilter(file) {
+      return !selectedSourceFolder || getSourceFolder(file) === selectedSourceFolder;
+    }
+
     function getTags() {
       if (!tagsCache) {
         tagsCache = JSON.parse(localStorage.getItem(tagsKey) || "{}");
@@ -3928,6 +4184,18 @@
       renderTagList();
 
       const file = visibleImageFiles[currentImageIndex];
+      const targetFiles = file ? getTagTargetFiles(file) : [];
+
+      if (targetFiles.length > 0) {
+        setTagForFiles(targetFiles, cleanTag, true);
+        targetFiles.forEach(refreshCardState);
+        updateStats();
+        scheduleTagControlsRefresh();
+
+        if (selectedTags.size > 0 || (hideRed && cleanTag.toLowerCase() === "red")) {
+          refreshFilesAfterContextAction(targetFiles, true);
+        }
+      }
 
       if (viewer.classList.contains("is-open") && file) {
         renderTagButtons(file);
@@ -3974,7 +4242,15 @@
       return `${file.path || file.webkitRelativePath || file.name}-${file.size}-${file.lastModified}`;
     }
 
+    function getFileByImageId(imageId) {
+      return selectedImageFiles.find((file) => getImageId(file) === imageId) || null;
+    }
+
     function getOriginalFilePath(file) {
+      if (typeof file === "string") {
+        return getOriginalFilePathByImageId(file);
+      }
+
       const imageId = getImageId(file);
 
       if (filePathCache.has(imageId)) {
@@ -3987,6 +4263,32 @@
 
       filePathCache.set(imageId, filePath);
       return filePath;
+    }
+
+    function getOriginalFilePathByImageId(imageId) {
+      const file = getFileByImageId(imageId);
+      return file ? getOriginalFilePath(file) : "";
+    }
+
+    function startNativeFileDrag(imageId, event) {
+      if (!window.imageTool?.startNativeFileDrag) {
+        countText.textContent = "원본 파일 드래그는 앱에서만 사용할 수 있어요.";
+        return;
+      }
+
+      const filePath = getOriginalFilePathByImageId(imageId);
+
+      if (!filePath) {
+        countText.textContent = "원본 파일 경로를 찾지 못했어요.";
+        return;
+      }
+
+      logNativeDragDebug("native file drag start", {
+        imageId,
+        filePath
+      });
+
+      window.imageTool.startNativeFileDrag(filePath);
     }
 
     function getImageUrl(file) {
@@ -4078,6 +4380,7 @@
     function prepareBackgroundPreloadQueue() {
       backgroundPreloadIndex = 0;
       const centerIndex = getViewportCenterIndex();
+      const visibleOrder = new Map(visibleImageFiles.map((file, index) => [getImageId(file), index]));
       const selectedOrder = new Map(selectedImageFiles.map((file, index) => [getImageId(file), index]));
       backgroundPreloadFiles = [...selectedImageFiles]
         .filter((file) => {
@@ -4085,8 +4388,10 @@
           return !modelCache.has(imageId) || modelCache.get(imageId) === "스캔 전" || !thumbnailUrlCache.has(imageId);
         })
         .sort((a, b) => {
-          const aIndex = selectedOrder.get(getImageId(a)) ?? centerIndex;
-          const bIndex = selectedOrder.get(getImageId(b)) ?? centerIndex;
+          const aImageId = getImageId(a);
+          const bImageId = getImageId(b);
+          const aIndex = visibleOrder.get(aImageId) ?? selectedOrder.get(aImageId) ?? centerIndex;
+          const bIndex = visibleOrder.get(bImageId) ?? selectedOrder.get(bImageId) ?? centerIndex;
           return Math.abs(aIndex - centerIndex) - Math.abs(bIndex - centerIndex) || b.lastModified - a.lastModified;
         });
       metadataScanTotal = selectedImageFiles.filter((file) => {
@@ -4094,6 +4399,11 @@
         return !modelCache.has(imageId) || modelCache.get(imageId) === "스캔 전";
       }).length;
       metadataScanDone = 0;
+      debugLog("scroll", "백그라운드 queue 준비", {
+        centerIndex,
+        thumbnailQueueLength: backgroundPreloadFiles.length,
+        metadataQueueLength: metadataScanTotal
+      }, 1000);
       updateMetadataScanStatus();
     }
 
@@ -4153,6 +4463,31 @@
       updateStatusBar();
     }
 
+    function clearInfoCacheForImage(imageId) {
+      infoCache.delete(`${imageId}-raw`);
+      infoCache.delete(`${imageId}-clean`);
+    }
+
+    function refreshMetadataDependentViews(file) {
+      const imageId = getImageId(file);
+      const currentFile = visibleImageFiles[currentImageIndex];
+      const isCurrentImage = currentFile && getImageId(currentFile) === imageId;
+
+      refreshCardState(file);
+
+      if (isCurrentImage && infoPanel.classList.contains("is-open")) {
+        renderStructuredFileInfo(currentFile, showRawMetadata).catch(() => {});
+      }
+
+      if (isCurrentImage && fullscreenViewer.classList.contains("is-open")) {
+        renderFullscreenMetadata(currentFile);
+      }
+
+      if (compareViewer.classList.contains("is-open")) {
+        renderCompareView();
+      }
+    }
+
     async function prewarmMetadata(file) {
       const imageId = getImageId(file);
 
@@ -4170,8 +4505,15 @@
         const metadata = await analyzeFileMetadata(file);
         modelCache.set(imageId, normalizeModelName(metadata.modelName) || "알 수 없음");
         imageSizeCache.set(imageId, metadata.imageSize);
+        syncImageDimensionsFromSizeText(file, metadata.imageSize, "metadata");
         promptSearchCache.set(imageId, buildMetadataSearchText(metadata));
-      } catch {
+        clearInfoCacheForImage(imageId);
+        refreshMetadataDependentViews(file);
+      } catch (error) {
+        logMetadataDebug("metadata read failed for image", {
+          imageId,
+          error: error?.message || String(error)
+        });
         modelCache.set(imageId, "알 수 없음");
         imageSizeCache.set(imageId, "");
         promptSearchCache.set(imageId, "");
@@ -4346,9 +4688,12 @@
       }
     }
 
-    function rememberBatchAction(beforeStates, afterStates) {
+    function rememberBatchAction(beforeStates, afterStates, undoContext = null) {
       actionHistory.push({
         type: "batch",
+        actionType: undoContext?.actionType || "classification",
+        affectedImageIds: undoContext?.affectedImageIds || beforeStates.map((state) => state.imageId),
+        undoContext,
         items: beforeStates.map((before, index) => ({
           before,
           after: afterStates[index] || null
@@ -4376,21 +4721,159 @@
       return new Date(timestamp).toLocaleString("ko-KR");
     }
 
-    function getImageSize(file) {
+    function formatImageSizeValue(dimensions) {
+      return dimensions?.width && dimensions?.height
+        ? `${dimensions.width} x ${dimensions.height}`
+        : "";
+    }
+
+    function cacheImageDimensions(file, dimensions, source = "unknown") {
+      const width = Number(dimensions?.width || 0);
+      const height = Number(dimensions?.height || 0);
+
+      if (!width || !height) {
+        return null;
+      }
+
+      const imageId = getImageId(file);
+      const cachedDimensions = { width, height, source };
+      file.originalWidth = width;
+      file.originalHeight = height;
+      imageDimensionCache.set(imageId, cachedDimensions);
+      imageSizeCache.set(imageId, formatImageSizeValue(cachedDimensions));
+      imageDimensionFailed.delete(imageId);
+      return cachedDimensions;
+    }
+
+    function syncImageDimensionsFromSizeText(file, value, source = "image-size-text") {
+      const parsedSize = parseImageSizeValue(value);
+      return parsedSize ? cacheImageDimensions(file, parsedSize, source) : null;
+    }
+
+    function getImageDimensions(file, options = {}) {
+      const imageId = getImageId(file);
+
+      if (imageDimensionCache.has(imageId)) {
+        return imageDimensionCache.get(imageId);
+      }
+
+      if (file.originalWidth && file.originalHeight) {
+        return cacheImageDimensions(file, {
+          width: file.originalWidth,
+          height: file.originalHeight
+        }, "file-object");
+      }
+
+      if (options.allowImageSizeCache !== false) {
+        const parsedSize = parseImageSizeValue(imageSizeCache.get(imageId));
+
+        if (parsedSize) {
+          return cacheImageDimensions(file, parsedSize, "image-size-cache");
+        }
+      }
+
+      return null;
+    }
+
+    function readImageDimensionsWithElement(file) {
       return new Promise((resolve) => {
-      const image = new Image();
-      const url = getImageUrl(file);
+        const image = new Image();
+        const url = getImageUrl(file);
 
-      image.onload = () => {
-        resolve(`${image.naturalWidth} x ${image.naturalHeight}`);
-      };
+        image.onload = () => {
+          resolve({
+            width: image.naturalWidth,
+            height: image.naturalHeight,
+            source: "image-element"
+          });
+        };
 
-      image.onerror = () => {
-        resolve("확인 못 함");
-      };
+        image.onerror = () => {
+          resolve(null);
+        };
 
         image.src = url;
       });
+    }
+
+    async function ensureImageDimensionsLoaded(file) {
+      const cachedDimensions = getImageDimensions(file);
+
+      if (cachedDimensions) {
+        logOrientationFilterDebug("dimension cache hit", {
+          imageId: getImageId(file),
+          width: cachedDimensions.width,
+          height: cachedDimensions.height,
+          source: cachedDimensions.source
+        });
+        return cachedDimensions;
+      }
+
+      const imageId = getImageId(file);
+
+      if (imageDimensionFailed.has(imageId)) {
+        return null;
+      }
+
+      if (imageDimensionPromises.has(imageId)) {
+        return imageDimensionPromises.get(imageId);
+      }
+
+      const promise = (async () => {
+        try {
+          const filePath = getOriginalFilePath(file);
+          let dimensions = null;
+
+          if (filePath && window.imageTool?.getImageDimensions) {
+            const result = await window.imageTool.getImageDimensions({
+              path: filePath,
+              size: file.size,
+              lastModified: file.lastModified
+            });
+
+            if (result?.ok && result.width && result.height) {
+              dimensions = {
+                width: result.width,
+                height: result.height,
+                source: result.source || "native-image"
+              };
+            } else {
+              logOrientationFilterDebug("dimension read failed", {
+                imageId,
+                path: filePath,
+                reason: result?.reason || "unknown"
+              });
+            }
+          }
+
+          if (!dimensions) {
+            dimensions = await readImageDimensionsWithElement(file);
+          }
+
+          if (!dimensions?.width || !dimensions?.height) {
+            imageDimensionFailed.add(imageId);
+            return null;
+          }
+
+          return cacheImageDimensions(file, dimensions, dimensions.source);
+        } finally {
+          imageDimensionPromises.delete(imageId);
+        }
+      })();
+
+      imageDimensionPromises.set(imageId, promise);
+      return promise;
+    }
+
+    async function getImageSize(file) {
+      const cachedDimensions = getImageDimensions(file);
+
+      if (cachedDimensions) {
+        return formatImageSizeValue(cachedDimensions);
+      }
+
+      const dimensions = await ensureImageDimensionsLoaded(file);
+      return formatImageSizeValue(dimensions) || "확인 못 함";
     }
 
     function decodeText(bytes) {
@@ -4440,8 +4923,16 @@
             const compressionFlag = data[firstSeparator + 1];
             let cursor = firstSeparator + 3;
             const languageEnd = data.indexOf(0, cursor);
+            if (languageEnd === -1) {
+              offset = dataEnd + 4;
+              continue;
+            }
             cursor = languageEnd + 1;
             const translatedEnd = data.indexOf(0, cursor);
+            if (translatedEnd === -1) {
+              offset = dataEnd + 4;
+              continue;
+            }
             cursor = translatedEnd + 1;
 
             if (compressionFlag === 0 && cursor > 0) {
@@ -4516,8 +5007,8 @@
       return readPngMetadata(buffer);
     }
 
-    const metadataCacheVersion = 3;
-    const promptSearchVersion = 2;
+    const metadataCacheVersion = 5;
+    const promptSearchVersion = 4;
 
     function stripNoisyMetadataForSearch(text) {
       const lines = String(text || "").split("\n");
@@ -4545,6 +5036,9 @@
     function buildMetadataSearchText(metadata) {
       return [
         metadata?.modelName,
+        metadata?.promptDisplayData?.finalPrompt,
+        metadata?.promptDisplayData?.rawWildcardPrompt,
+        metadata?.promptDisplayData?.negativePrompt,
         stripNoisyMetadataForSearch(metadata?.cleanMetadata)
       ]
         .filter(Boolean)
@@ -4567,41 +5061,94 @@
       }
     }
 
+    function createFallbackMetadata(file, imageSize = "", parseError = null) {
+      return {
+        metadataCacheVersion,
+        imageSize: imageSize || "확인 못 함",
+        modelName: "알 수 없음",
+        cleanMetadata: parseError ? `메타데이터를 읽지 못했어요.\n${parseError}` : "메타데이터 없음",
+        rawMetadata: parseError ? `메타데이터 읽기 실패\n${parseError}` : "메타데이터 없음",
+        promptDisplayData: createEmptyPromptDisplayData("unknown", parseError),
+        promptSearchText: "",
+        promptSearchVersion
+      };
+    }
+
+    function metadataLooksUsable(metadata) {
+      return Boolean(
+        metadata &&
+        metadata.metadataCacheVersion === metadataCacheVersion &&
+        metadata.promptSearchVersion === promptSearchVersion &&
+        metadata.promptDisplayData &&
+        Object.prototype.hasOwnProperty.call(metadata.promptDisplayData, "negativePrompt") &&
+        Object.prototype.hasOwnProperty.call(metadata.promptDisplayData, "loras") &&
+        metadata.modelName &&
+        metadata.imageSize
+      );
+    }
+
     async function analyzeFileMetadata(file) {
       const cached = file.path && window.imageTool?.getMetadataCache
         ? await window.imageTool.getMetadataCache(file)
         : null;
 
-      if (cached && cached.modelName && cached.modelName !== "알 수 없음") {
+      if (metadataLooksUsable(cached)) {
+        logMetadataDebug("metadata cache hit", { imageId: getImageId(file), modelName: cached.modelName });
         cached.modelName = normalizeModelName(cached.modelName) || "알 수 없음";
         await cacheMetadataForSearch(file, cached);
         return cached;
       }
 
+      logMetadataDebug(cached ? "metadata cache miss stale" : "metadata cache miss", {
+        imageId: getImageId(file),
+        cachedVersion: cached?.metadataCacheVersion,
+        cachedPromptSearchVersion: cached?.promptSearchVersion
+      });
+
       const imageSize = await getImageSize(file);
-      const buffer = await getFileBuffer(file);
-      const metadataEntries = getMetadataEntriesFromBuffer(buffer);
-      const result = {
-        metadataCacheVersion,
-        imageSize,
-        modelName: normalizeModelName(extractModelFromMetadataEntries(metadataEntries)) || "알 수 없음",
-        cleanMetadata: formatMetadataEntries(metadataEntries),
-        rawMetadata: formatRawMetadataEntries(metadataEntries),
-        promptDisplayData: getPromptDisplayDataFromEntries(metadataEntries)
-      };
+      let result;
+
+      try {
+        logMetadataDebug("metadata read start", { imageId: getImageId(file), path: file.path || file.name });
+        const buffer = await getFileBuffer(file);
+        const metadataEntries = getMetadataEntriesFromBuffer(buffer);
+        result = {
+          metadataCacheVersion,
+          imageSize,
+          modelName: normalizeModelName(extractModelFromMetadataEntries(metadataEntries)) || "알 수 없음",
+          cleanMetadata: formatMetadataEntries(metadataEntries),
+          rawMetadata: formatRawMetadataEntries(metadataEntries),
+          promptDisplayData: getPromptDisplayDataFromEntries(metadataEntries)
+        };
+        result.promptDisplayData.modelName = result.modelName;
+        logMetadataDebug("metadata read success", {
+          imageId: getImageId(file),
+          entries: metadataEntries.length,
+          finalPromptLength: result.promptDisplayData.finalPrompt.length,
+          rawWildcardPromptLength: result.promptDisplayData.rawWildcardPrompt.length,
+          negativePromptLength: result.promptDisplayData.negativePrompt.length,
+          modelName: result.modelName,
+          metadataSource: result.promptDisplayData.metadataSource
+        });
+      } catch (error) {
+        const message = error?.message || String(error);
+        logMetadataDebug("metadata parse failed", { imageId: getImageId(file), error: message });
+        result = createFallbackMetadata(file, imageSize, message);
+      }
+
+      const imageId = getImageId(file);
+      modelCache.set(imageId, normalizeModelName(result.modelName) || "알 수 없음");
+      imageSizeCache.set(imageId, result.imageSize);
+      syncImageDimensionsFromSizeText(file, result.imageSize, "metadata-read");
       result.promptSearchText = buildMetadataSearchText(result);
       result.promptSearchVersion = promptSearchVersion;
-      promptSearchCache.set(getImageId(file), result.promptSearchText);
+      promptSearchCache.set(imageId, result.promptSearchText);
 
       if (file.path && window.imageTool?.setMetadataCache) {
         await window.imageTool.setMetadataCache(file, result);
       }
 
       return result;
-    }
-
-    function metadataLooksUsable(metadata) {
-      return metadata && metadata.modelName && metadata.modelName !== "알 수 없음";
     }
 
     async function hydrateMetadataFromCache(files) {
@@ -4629,6 +5176,7 @@
           const imageId = getImageId(file);
           modelCache.set(imageId, normalizeModelName(item.value.modelName) || "알 수 없음");
           imageSizeCache.set(imageId, item.value.imageSize || "");
+          syncImageDimensionsFromSizeText(file, item.value.imageSize || "", "metadata-cache");
           promptSearchCache.set(imageId, buildMetadataSearchText(item.value));
           changedCount += 1;
 
@@ -4774,8 +5322,166 @@
       return findNode(nodes, input[0]);
     }
 
+    function collectLinkedNodeIds(nodes, input, visited = new Set()) {
+      const node = getLinkedNode(nodes, input);
+
+      if (!node || visited.has(String(node.id))) {
+        return visited;
+      }
+
+      visited.add(String(node.id));
+      Object.values(node.inputs || {}).forEach((value) => {
+        if (Array.isArray(value)) {
+          collectLinkedNodeIds(nodes, value, visited);
+        }
+      });
+
+      return visited;
+    }
+
     function getNodeTextValue(node) {
       return node?.inputs?.populated_text || node?.inputs?.text || "";
+    }
+
+    function getNodeClassName(node) {
+      return String(node?.classType || node?.class_type || node?.type || node?.title || "").toLowerCase();
+    }
+
+    function isLoraNode(node) {
+      const nodeText = [
+        getNodeClassName(node),
+        node?.title,
+        node?.inputs?.lora_name,
+        node?.inputs?.lora
+      ].filter(Boolean).join(" ").toLowerCase();
+
+      return /lora|loraloader|power lora|lora stack|lora_name|strength_model|strength_clip/.test(nodeText);
+    }
+
+    function isPromptEncodeNode(node) {
+      const className = getNodeClassName(node);
+
+      if (isLoraNode(node)) {
+        return false;
+      }
+
+      return /cliptextencode|textencode|prompt/i.test(className) ||
+        typeof node?.inputs?.populated_text === "string" ||
+        typeof node?.inputs?.wildcard_text === "string";
+    }
+
+    function getPromptTextInputsFromNode(node) {
+      if (!node || !isPromptEncodeNode(node)) {
+        if (node && isLoraNode(node)) {
+          logMetadataDebug("rejected prompt candidate reason: lora-node", {
+            nodeId: node.id,
+            classType: node.classType || node.type || ""
+          });
+        }
+        return [];
+      }
+
+      return [
+        { key: "populated_text", value: node.inputs?.populated_text, source: "resolved", label: "최종 프롬프트", priority: 100 },
+        { key: "text", value: node.inputs?.text, source: "positive", label: "긍정 프롬프트", priority: 70 },
+        { key: "wildcard_text", value: node.inputs?.wildcard_text, source: "wildcard-template", label: "와카 원본", priority: 12 },
+        { key: "prompt", value: node.inputs?.prompt, source: "positive", label: "긍정 프롬프트", priority: 65 }
+      ].filter((item) => typeof item.value === "string");
+    }
+
+    function normalizeLoraStrength(value) {
+      if (value === undefined || value === null || value === "") {
+        return "";
+      }
+
+      return String(value);
+    }
+
+    function addLoraInfo(loras, info) {
+      const name = String(info?.name || "").trim();
+
+      if (!name) {
+        return;
+      }
+
+      loras.push({
+        name,
+        strengthModel: normalizeLoraStrength(info.strengthModel),
+        strengthClip: normalizeLoraStrength(info.strengthClip)
+      });
+    }
+
+    function extractLoraInfo(promptJson, workflowJson) {
+      const loras = [];
+      const seen = new Set();
+
+      if (promptJson && typeof promptJson === "object") {
+        Object.values(promptJson).forEach((node) => {
+          const normalizedNode = {
+            classType: node?.class_type || "",
+            title: node?._meta?.title || node?.title || "",
+            inputs: node?.inputs || {}
+          };
+
+          if (!isLoraNode(normalizedNode)) {
+            return;
+          }
+
+          const inputs = normalizedNode.inputs;
+          addLoraInfo(loras, {
+            name: inputs.lora_name || inputs.lora || inputs.name,
+            strengthModel: inputs.strength_model ?? inputs.model_strength ?? inputs.strength,
+            strengthClip: inputs.strength_clip ?? inputs.clip_strength ?? inputs.strength
+          });
+        });
+      }
+
+      if (workflowJson && Array.isArray(workflowJson.nodes)) {
+        workflowJson.nodes.forEach((node) => {
+          const normalizedNode = {
+            type: node?.type || "",
+            title: node?.title || "",
+            inputs: {},
+            widgetsValues: Array.isArray(node?.widgets_values) ? node.widgets_values : []
+          };
+
+          if (!isLoraNode(normalizedNode)) {
+            return;
+          }
+
+          const values = normalizedNode.widgetsValues;
+          const name = values.find((value) => typeof value === "string" && value.trim());
+          const numericValues = values.filter((value) => typeof value === "number" || /^-?\d+(\.\d+)?$/.test(String(value)));
+          addLoraInfo(loras, {
+            name,
+            strengthModel: numericValues[0],
+            strengthClip: numericValues[1] ?? numericValues[0]
+          });
+        });
+      }
+
+      return loras.filter((lora) => {
+        const key = `${lora.name}|${lora.strengthModel}|${lora.strengthClip}`;
+        if (seen.has(key)) {
+          return false;
+        }
+        seen.add(key);
+        return true;
+      });
+    }
+
+    function formatLoraInfo(loras = []) {
+      if (!loras.length) {
+        return "없음";
+      }
+
+      return loras.map((lora) => {
+        const strengths = [
+          lora.strengthModel ? `model ${lora.strengthModel}` : "",
+          lora.strengthClip ? `clip ${lora.strengthClip}` : ""
+        ].filter(Boolean).join(" · ");
+        return strengths ? `- ${lora.name} · ${strengths}` : `- ${lora.name}`;
+      }).join("\n");
     }
 
     function textLooksLikeWildcardTemplate(text) {
@@ -4784,10 +5490,78 @@
       return wildcardMatches.length >= 1 || (value.match(/__/g) || []).length >= 4;
     }
 
-    function addPromptCandidate(candidates, text, source, label, priority) {
-      const value = String(text || "").trim();
+    function normalizePromptCandidateText(text) {
+      return String(text || "")
+        .replace(/\r\n/g, "\n")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
+    }
+
+    function isNumericLikePromptValue(text) {
+      const value = normalizePromptCandidateText(text);
 
       if (!value) {
+        return true;
+      }
+
+      const compact = value.replace(/\s+/g, "");
+      return /^[\d.,:+\-/%()[\]]+$/.test(compact);
+    }
+
+    function isSettingsOnlyPromptValue(text) {
+      const lines = normalizePromptCandidateText(text)
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+
+      if (lines.length === 0) {
+        return true;
+      }
+
+      const settingLinePattern = /^(seed|steps?|cfg|cfg\s*scale|sampler|scheduler|width|height|size|denoise|strength|strength_model|strength_clip|clip_skip|batch|control|upscale|scale|vae|ckpt|model|lora|lora_name)\s*[:=]/i;
+      return lines.every((line) => settingLinePattern.test(line) || isNumericLikePromptValue(line));
+    }
+
+    function textLooksLikePrompt(value) {
+      const text = normalizePromptCandidateText(value);
+
+      if (!text || isNumericLikePromptValue(text) || isSettingsOnlyPromptValue(text)) {
+        return false;
+      }
+
+      return /[A-Za-z가-힣]/.test(text) || textLooksLikeWildcardTemplate(text);
+    }
+
+    function shouldRejectPromptCandidate(value, source = "") {
+      if (!textLooksLikePrompt(value)) {
+        logMetadataDebug("rejected prompt candidate reason: numeric-or-settings", {
+          source,
+          preview: normalizePromptCandidateText(value).slice(0, 80)
+        });
+        return true;
+      }
+
+      return false;
+    }
+
+    function createEmptyPromptDisplayData(metadataSource = "unknown", parseError = null) {
+      return {
+        finalPrompt: "",
+        rawWildcardPrompt: "",
+        negativePrompt: "",
+        loras: [],
+        modelName: "",
+        metadataSource,
+        parseError,
+        source: "none",
+        label: "프롬프트"
+      };
+    }
+
+    function addPromptCandidate(candidates, text, source, label, priority) {
+      const value = normalizePromptCandidateText(text);
+
+      if (!value || shouldRejectPromptCandidate(value, source)) {
         return;
       }
 
@@ -4800,7 +5574,23 @@
       });
     }
 
-    function pickPromptDisplayData(candidates) {
+    function addNegativePromptCandidate(candidates, text, source, label = "Negative Prompt", priority = 60) {
+      const value = normalizePromptCandidateText(text);
+
+      if (!value || shouldRejectPromptCandidate(value, source)) {
+        return;
+      }
+
+      candidates.push({
+        text: value,
+        source,
+        label,
+        priority,
+        isWildcardTemplate: textLooksLikeWildcardTemplate(value)
+      });
+    }
+
+    function getUniquePromptCandidates(candidates) {
       const unique = [];
       const seen = new Set();
 
@@ -4813,33 +5603,54 @@
         }
       });
 
+      return unique;
+    }
+
+    function pickBestPromptCandidate(candidates, allowWildcard = true) {
+      const filtered = candidates.filter((candidate) => allowWildcard || !candidate.isWildcardTemplate);
+      return filtered.sort((a, b) =>
+        b.priority - a.priority ||
+        Number(a.isWildcardTemplate) - Number(b.isWildcardTemplate) ||
+        b.text.length - a.text.length
+      )[0] || null;
+    }
+
+    function pickPromptDisplayData(candidates, negativeCandidates = [], metadataSource = "unknown", parseError = null, loras = []) {
+      const unique = getUniquePromptCandidates(candidates);
+      const uniqueNegative = getUniquePromptCandidates(negativeCandidates);
       const finalCandidates = unique
         .filter((candidate) => !candidate.isWildcardTemplate)
         .sort((a, b) => b.priority - a.priority || b.text.length - a.text.length);
-      const rawWildcard = unique.find((candidate) => candidate.isWildcardTemplate)?.text || "";
-      const picked = finalCandidates[0] || unique.sort((a, b) => b.priority - a.priority || b.text.length - a.text.length)[0];
+      const rawWildcardCandidate = pickBestPromptCandidate(unique.filter((candidate) => candidate.isWildcardTemplate), true);
+      const negativeCandidate = pickBestPromptCandidate(uniqueNegative, true);
+      const picked = finalCandidates[0] || null;
 
-      if (!picked) {
-        return {
-          finalPrompt: "",
-          rawWildcardPrompt: "",
-          source: "none",
-          label: "프롬프트"
-        };
+      if (!picked && !rawWildcardCandidate && !negativeCandidate) {
+        const emptyData = createEmptyPromptDisplayData(metadataSource, parseError);
+        emptyData.loras = loras;
+        return emptyData;
       }
 
       return {
-        finalPrompt: picked.text,
-        rawWildcardPrompt: rawWildcard && rawWildcard !== picked.text ? rawWildcard : "",
-        source: picked.source,
-        label: picked.isWildcardTemplate ? "와카 원본" : picked.label
+        finalPrompt: picked?.text || "",
+        rawWildcardPrompt: rawWildcardCandidate?.text && rawWildcardCandidate.text !== picked?.text
+          ? rawWildcardCandidate.text
+          : "",
+        negativePrompt: negativeCandidate?.text || "",
+        loras,
+        modelName: "",
+        metadataSource,
+        parseError,
+        source: picked?.source || rawWildcardCandidate?.source || negativeCandidate?.source || "none",
+        label: picked?.label || rawWildcardCandidate?.label || negativeCandidate?.label || "프롬프트"
       };
     }
 
     function getWildcardNodes(nodes) {
       return nodes.filter((node) =>
-        typeof node.inputs.populated_text === "string" ||
-        typeof node.inputs.wildcard_text === "string"
+        !isLoraNode(node) &&
+        (typeof node.inputs.populated_text === "string" ||
+          typeof node.inputs.wildcard_text === "string")
       );
     }
 
@@ -4850,28 +5661,61 @@
         inputs: node.inputs || {}
       }));
       const candidates = [];
+      const negativeCandidates = [];
       const sampler = nodes.find((node) => node.classType.includes("KSampler"));
-
-      getWildcardNodes(nodes).forEach((node) => {
-        addPromptCandidate(candidates, node.inputs.populated_text, "resolved", "최종 프롬프트", 100);
-        addPromptCandidate(candidates, node.inputs.wildcard_text, "wildcard-template", "와카 원본", 10);
-      });
+      const positiveNodeIds = new Set();
+      const negativeNodeIds = new Set();
 
       if (sampler) {
         const positiveNode = getLinkedNode(nodes, sampler.inputs.positive);
-        addPromptCandidate(candidates, positiveNode?.inputs?.populated_text, "resolved", "최종 프롬프트", 95);
-        addPromptCandidate(candidates, positiveNode?.inputs?.text, "positive", "긍정 프롬프트", 70);
-        addPromptCandidate(candidates, positiveNode?.inputs?.wildcard_text, "wildcard-template", "와카 원본", 10);
+        const negativeNode = getLinkedNode(nodes, sampler.inputs.negative);
+        collectLinkedNodeIds(nodes, sampler.inputs.positive, positiveNodeIds);
+        collectLinkedNodeIds(nodes, sampler.inputs.negative, negativeNodeIds);
+
+        getPromptTextInputsFromNode(positiveNode).forEach((item) => {
+          addPromptCandidate(candidates, item.value, item.source, item.label, item.priority + 5);
+        });
+        getPromptTextInputsFromNode(negativeNode).forEach((item) => {
+          addNegativePromptCandidate(negativeCandidates, item.value, "negative", "Negative Prompt", item.priority + 5);
+        });
+        nodes
+          .filter((node) => positiveNodeIds.has(String(node.id)) && !negativeNodeIds.has(String(node.id)))
+          .forEach((node) => {
+            getPromptTextInputsFromNode(node).forEach((item) => {
+              addPromptCandidate(candidates, item.value, item.source, item.label, item.priority + 4);
+            });
+          });
+        nodes
+          .filter((node) => negativeNodeIds.has(String(node.id)))
+          .forEach((node) => {
+            getPromptTextInputsFromNode(node).forEach((item) => {
+              addNegativePromptCandidate(negativeCandidates, item.value, "negative", "Negative Prompt", item.priority + 6);
+            });
+          });
       }
 
-      nodes
-        .filter((node) => node.classType.includes("CLIPTextEncode"))
+      getWildcardNodes(nodes)
+        .filter((node) => !negativeNodeIds.has(String(node.id)))
         .forEach((node) => {
-          addPromptCandidate(candidates, node.inputs.populated_text, "resolved", "최종 프롬프트", 90);
-          addPromptCandidate(candidates, node.inputs.text, "positive", "긍정 프롬프트", 60);
+          addPromptCandidate(candidates, node.inputs.populated_text, "resolved", "최종 프롬프트", 100);
+          addPromptCandidate(candidates, node.inputs.wildcard_text, "wildcard-template", "와카 원본", 10);
         });
 
-      return pickPromptDisplayData(candidates);
+      nodes
+        .filter((node) => isPromptEncodeNode(node) && !negativeNodeIds.has(String(node.id)))
+        .forEach((node) => {
+          getPromptTextInputsFromNode(node).forEach((item) => {
+            addPromptCandidate(candidates, item.value, item.source, item.label, item.priority);
+          });
+        });
+
+      logMetadataDebug("prompt nodes found", {
+        positiveNodeIds: [...positiveNodeIds],
+        negativeNodeIds: [...negativeNodeIds],
+        candidateCount: candidates.length,
+        negativeCandidateCount: negativeCandidates.length
+      });
+      return pickPromptDisplayData(candidates, negativeCandidates, "prompt-json");
     }
 
     function formatPromptJsonMetadata(promptJson) {
@@ -5055,6 +5899,7 @@
 
     function getPromptDisplayDataFromFormattedMetadata(text) {
       const candidates = [];
+      const negativeCandidates = [];
       const formattedText = String(text || "");
       const wildcardResolvedMatches = [...formattedText.matchAll(/\[와일드카드 적용 프롬프트[^\]]*\]\n([\s\S]*?)(?=\n\[[^\]]+\]\n|$)/g)];
       const wildcardRawMatches = [...formattedText.matchAll(/\[와일드카드 원본[^\]]*\]\n([\s\S]*?)(?=\n\[[^\]]+\]\n|$)/g)];
@@ -5065,6 +5910,8 @@
         addPromptCandidate(candidates, match[1], "resolved", "최종 프롬프트", 90);
       });
       addPromptCandidate(candidates, getBracketSection(formattedText, "긍정 프롬프트"), "positive", "긍정 프롬프트", 70);
+      addNegativePromptCandidate(negativeCandidates, getBracketSection(formattedText, "부정 프롬프트"), "negative", "Negative Prompt", 70);
+      addNegativePromptCandidate(negativeCandidates, getBracketSection(formattedText, "Negative Prompt"), "negative", "Negative Prompt", 70);
       promptNodeMatches.forEach((match) => {
         addPromptCandidate(candidates, match[1], "workflow", "프롬프트 노드", 55);
       });
@@ -5075,17 +5922,76 @@
         addPromptCandidate(candidates, match[1], "wildcard-template", "와카 원본", 10);
       });
 
-      return pickPromptDisplayData(candidates);
+      return pickPromptDisplayData(candidates, negativeCandidates, "formatted-metadata");
     }
 
     function getPromptDisplayDataFromTextMetadata(text) {
       const beforeDump = String(text || "").split("=== ALL DETECTED TEXT IN WORKFLOW ===")[0].trim();
       const prompts = getSection(beforeDump, "📝 PROMPTS:", ["🎨 LORA MODELS:", "🧠 MODELS & COMPONENTS:"]);
       const candidates = [];
+      const negativeCandidates = [];
 
       addPromptCandidate(candidates, getSection(prompts, "Positive:", ["Negative:", "🎨 LORA MODELS:", "🧠 MODELS & COMPONENTS:"]), "positive", "긍정 프롬프트", 70);
+      addNegativePromptCandidate(negativeCandidates, getSection(prompts, "Negative:", ["🎨 LORA MODELS:", "🧠 MODELS & COMPONENTS:"]), "negative", "Negative Prompt", 70);
 
-      return pickPromptDisplayData(candidates);
+      return pickPromptDisplayData(candidates, negativeCandidates, "text-metadata");
+    }
+
+    function mergePromptDisplayData(dataList, metadataSource = "unknown") {
+      const candidates = [];
+      const negativeCandidates = [];
+      const loras = [];
+      const seenLoras = new Set();
+
+      dataList.filter(Boolean).forEach((data, index) => {
+        const priorityOffset = Math.max(0, 20 - index);
+        addPromptCandidate(candidates, data.finalPrompt, data.source || data.metadataSource || metadataSource, data.label || "최종 프롬프트", 80 + priorityOffset);
+        addPromptCandidate(candidates, data.rawWildcardPrompt, "wildcard-template", "와카 원본", 20 + priorityOffset);
+        addNegativePromptCandidate(negativeCandidates, data.negativePrompt, "negative", "Negative Prompt", 70 + priorityOffset);
+        (data.loras || []).forEach((lora) => {
+          const key = `${lora.name}|${lora.strengthModel}|${lora.strengthClip}`;
+          if (!seenLoras.has(key)) {
+            seenLoras.add(key);
+            loras.push(lora);
+          }
+        });
+      });
+
+      return pickPromptDisplayData(candidates, negativeCandidates, metadataSource, null, loras);
+    }
+
+    function getPromptDisplayDataFromMetadataEntries(parsedEntries) {
+      const candidates = [];
+      const negativeCandidates = [];
+
+      parsedEntries.forEach((entry) => {
+        const key = entry.key.toLowerCase();
+        const value = entry.value;
+
+        if (!value || tryParseJson(value)) {
+          return;
+        }
+
+        if (/(lora|strength_model|strength_clip|lora_name|ckpt|checkpoint|sampler|scheduler|seed|steps|cfg|width|height|denoise)/i.test(key)) {
+          return;
+        }
+
+        if (/(negative|부정)/i.test(key)) {
+          addNegativePromptCandidate(negativeCandidates, value, "metadata-key", "Negative Prompt", 70);
+          return;
+        }
+
+        if (/(raw|template|wildcard|original|원본|와카)/i.test(key) || textLooksLikeWildcardTemplate(value)) {
+          addPromptCandidate(candidates, value, "wildcard-template", "와카 원본", 20);
+          return;
+        }
+
+        if (/(resolved|expanded|generated|final|positive|prompt|긍정)/i.test(key)) {
+          addPromptCandidate(candidates, value, "metadata-key", "최종 프롬프트", 75);
+        }
+      });
+
+      return pickPromptDisplayData(candidates, negativeCandidates, "png-text");
     }
 
     function getPromptDisplayDataFromEntries(entries) {
@@ -5095,25 +6001,36 @@
       const promptJson = promptEntry ? tryParseJson(promptEntry.value) : null;
       const workflowJson = workflowEntry ? tryParseJson(workflowEntry.value) : null;
       const joined = entries.join("\n\n");
+      const dataList = [];
+      const loras = extractLoraInfo(promptJson, workflowJson);
 
       if (promptJson) {
-        return getPromptDisplayDataFromPromptJson(promptJson);
+        dataList.push(getPromptDisplayDataFromPromptJson(promptJson));
       }
 
       if (workflowJson) {
         const formattedWorkflow = formatWorkflowJsonMetadata(workflowJson);
-        return getPromptDisplayDataFromFormattedMetadata(formattedWorkflow);
+        dataList.push(getPromptDisplayDataFromFormattedMetadata(formattedWorkflow));
       }
 
       if (joined.includes("ComfyUI Generation Parameters")) {
-        return getPromptDisplayDataFromTextMetadata(joined);
+        dataList.push(getPromptDisplayDataFromTextMetadata(joined));
       }
 
-      return pickPromptDisplayData([]);
+      dataList.push(getPromptDisplayDataFromMetadataEntries(parsedEntries));
+      const promptData = mergePromptDisplayData(dataList, promptJson ? "prompt-json" : workflowJson ? "workflow" : "png-text");
+      promptData.loras = loras;
+      logMetadataDebug("lora nodes found", { count: loras.length, loras });
+      return promptData;
     }
 
     function getPromptDisplayDataFromMetadata(metadata) {
-      if (metadata?.promptDisplayData?.finalPrompt) {
+      if (metadata?.promptDisplayData && (
+        metadata.promptDisplayData.finalPrompt ||
+        metadata.promptDisplayData.rawWildcardPrompt ||
+        metadata.promptDisplayData.negativePrompt ||
+        metadata.promptDisplayData.loras
+      )) {
         return metadata.promptDisplayData;
       }
 
@@ -5121,23 +6038,50 @@
     }
 
     function formatPromptDisplayText(promptData) {
-      if (!promptData?.finalPrompt) {
-        return "스캔 후 표시됩니다.";
+      if (!promptData?.finalPrompt && !promptData?.rawWildcardPrompt && !promptData?.negativePrompt) {
+        return "없음";
       }
 
-      const title = promptData.source === "wildcard-template" ? "와카 원본" : "최종 프롬프트";
-      const parts = [`[${title}]\n${promptData.finalPrompt}`];
+      const parts = [];
 
-      if (promptData.rawWildcardPrompt && promptData.rawWildcardPrompt !== promptData.finalPrompt) {
+      if (promptData.finalPrompt) {
+        parts.push(`[최종 프롬프트]\n${promptData.finalPrompt}`);
+      }
+
+      if (promptData.rawWildcardPrompt) {
         parts.push(`[와카 원본]\n${promptData.rawWildcardPrompt}`);
+      }
+
+      if (promptData.negativePrompt) {
+        parts.push(`[Negative Prompt]\n${promptData.negativePrompt}`);
+      }
+
+      if (promptData.loras?.length) {
+        parts.push(`[LoRA]\n${formatLoraInfo(promptData.loras)}`);
       }
 
       return parts.join("\n\n");
     }
 
-    async function getDisplayPrompt(file) {
+    async function getPromptDisplayData(file) {
       const metadata = await analyzeFileMetadata(file);
       return getPromptDisplayDataFromMetadata(metadata);
+    }
+
+    async function getDisplayPrompt(file) {
+      return getPromptDisplayData(file);
+    }
+
+    async function getFinalPrompt(file) {
+      return (await getPromptDisplayData(file)).finalPrompt || "";
+    }
+
+    async function getRawWildcardPrompt(file) {
+      return (await getPromptDisplayData(file)).rawWildcardPrompt || "";
+    }
+
+    async function getNegativePrompt(file) {
+      return (await getPromptDisplayData(file)).negativePrompt || "";
     }
 
     function getModelFromWorkflowJson(workflowJson) {
@@ -5240,15 +6184,21 @@
       }
 
       const metadata = await analyzeFileMetadata(file);
+      const promptText = formatPromptDisplayText(getPromptDisplayDataFromMetadata(metadata));
       const lines = [
         `파일명: ${file.name}`,
+        `원본 폴더: ${getSourceFolderName(file)} (${getSourceFolder(file) || "알 수 없음"})`,
         `폴더 경로: ${file.relativePath || file.webkitRelativePath || file.name}`,
         `원본 위치: ${getOriginalFilePath(file)}`,
         `종류: ${file.type || "알 수 없음"}`,
         `용량: ${formatBytes(file.size)}`,
         `해상도: ${formatImageResolutionDetail(metadata.imageSize)}`,
+        `비율: ${getImageOrientationLabel(file)}`,
         `수정일: ${formatDate(file.lastModified)}`,
         `체크포인트 / 모델: ${metadata.modelName}`,
+        "",
+        "프롬프트",
+        promptText,
         "",
         rawMode ? "원본 메타데이터" : "메타데이터",
         rawMode ? metadata.rawMetadata : metadata.cleanMetadata
@@ -5258,7 +6208,7 @@
       return lines;
     }
 
-    function appendInfoField(parent, label, value) {
+    function appendInfoField(parent, label, value, options = {}) {
       const row = document.createElement("div");
       const labelNode = document.createElement("div");
       const valueNode = document.createElement("div");
@@ -5267,16 +6217,50 @@
       labelNode.className = "info-field-label";
       labelNode.textContent = label;
       valueNode.textContent = value || "알 수 없음";
+      if (options.title) {
+        valueNode.title = options.title;
+      }
       row.appendChild(labelNode);
       row.appendChild(valueNode);
       parent.appendChild(row);
     }
 
+    function appendPromptInfoBlock(parent, title, value, options = {}) {
+      const text = value || "없음";
+
+      if (options.collapsed) {
+        const details = document.createElement("details");
+        const summary = document.createElement("summary");
+        const pre = document.createElement("pre");
+        details.className = "info-metadata";
+        summary.textContent = title;
+        pre.textContent = text;
+        details.appendChild(summary);
+        details.appendChild(pre);
+        parent.appendChild(details);
+        return;
+      }
+
+      const block = document.createElement("div");
+      const heading = document.createElement("div");
+      const pre = document.createElement("pre");
+      block.className = "info-metadata";
+      heading.className = "info-field-label";
+      heading.textContent = title;
+      pre.textContent = text;
+      block.appendChild(heading);
+      block.appendChild(pre);
+      parent.appendChild(block);
+    }
+
     async function renderStructuredFileInfo(file, rawMode = false) {
       const metadata = await analyzeFileMetadata(file);
+      const promptData = getPromptDisplayDataFromMetadata(metadata);
       const wrapper = document.createDocumentFragment();
       const basicSection = document.createElement("section");
       const basicTitle = document.createElement("h3");
+      const promptSection = document.createElement("section");
+      const promptTitle = document.createElement("h3");
       const metadataDetails = document.createElement("details");
       const metadataSummary = document.createElement("summary");
       const metadataText = document.createElement("pre");
@@ -5287,13 +6271,26 @@
       basicTitle.textContent = "이미지 정보";
       basicSection.appendChild(basicTitle);
       appendInfoField(basicSection, "파일명", file.name);
+      appendInfoField(basicSection, "원본 폴더", getSourceFolderName(file), { title: getSourceFolder(file) });
       appendInfoField(basicSection, "경로", file.relativePath || file.webkitRelativePath || file.name);
       appendInfoField(basicSection, "원본", getOriginalFilePath(file));
       appendInfoField(basicSection, "종류", file.type || "알 수 없음");
       appendInfoField(basicSection, "용량", formatBytes(file.size));
       appendInfoField(basicSection, "해상도", formatImageResolutionDetail(metadata.imageSize));
+      appendInfoField(basicSection, "비율", getImageOrientationLabel(file));
       appendInfoField(basicSection, "수정일", formatDate(file.lastModified));
       appendInfoField(basicSection, "모델", metadata.modelName);
+
+      promptSection.className = "info-section";
+      promptTitle.className = "info-section-title";
+      promptTitle.textContent = "프롬프트";
+      promptSection.appendChild(promptTitle);
+      appendPromptInfoBlock(promptSection, "최종 프롬프트", promptData.finalPrompt || "없음");
+      appendPromptInfoBlock(promptSection, "와카 원본", promptData.rawWildcardPrompt || "없음");
+      appendPromptInfoBlock(promptSection, "Negative Prompt", promptData.negativePrompt || "없음");
+      if (promptData.loras?.length) {
+        appendPromptInfoBlock(promptSection, "LoRA", formatLoraInfo(promptData.loras), { collapsed: true });
+      }
 
       metadataDetails.className = "info-metadata";
       metadataSummary.textContent = rawMode ? "원본 메타데이터 펼치기" : "메타데이터 펼치기";
@@ -5306,6 +6303,7 @@
       });
 
       wrapper.appendChild(basicSection);
+      wrapper.appendChild(promptSection);
       wrapper.appendChild(metadataDetails);
       infoContent.replaceChildren(wrapper);
       infoContent.dataset.fullText = fullText;
@@ -5455,6 +6453,17 @@
 
     function isRejectedFile(file) {
       return getRejected().includes(getImageId(file));
+    }
+
+    function isQualitySorted(file) {
+      return isBestFile(file) ||
+        isFavoriteFile(file) ||
+        isSecondaryFile(file) ||
+        isRejectedFile(file);
+    }
+
+    function isUnsortedImage(file) {
+      return getSourceType(file) === "work" && !isQualitySorted(file);
     }
 
     function matchesQualityFilter(file) {
@@ -5624,6 +6633,7 @@
         return;
       }
 
+      const undoContext = captureViewerUndoContext("best", files);
       const beforeStates = files.map(getImageState);
       const best = new Set(getBest());
       const favorites = new Set(getFavorites());
@@ -5641,7 +6651,7 @@
 
       saveBest([...best]);
       saveFavorites([...favorites]);
-      rememberBatchAction(beforeStates, files.map(getImageState));
+      rememberBatchAction(beforeStates, files.map(getImageState), undoContext);
       refreshFilesAfterContextAction(files, showOnlyBest || showOnlyFavorites || showOnlyUnreviewed);
 
       if (fullscreenViewer.classList.contains("is-open")) {
@@ -5667,7 +6677,7 @@
         currentImageIndex = index;
         selectedImageIds.clear();
         selectedImageIds.add(imageId);
-        lastSelectedImageIndex = index;
+        setSelectionAnchor(index);
         refreshSelectedCardStates();
       }
 
@@ -5937,7 +6947,8 @@
         tagRowNode.className = "compare-tags";
 
         name.textContent = file.relativePath || file.webkitRelativePath || file.name;
-        meta.textContent = `${getFileModel(file)} · ${getFileImageSize(file) || "스캔 전"}`;
+        meta.textContent = `${getSourceFolderName(file)} · ${getFileModel(file)} · ${getFileImageSize(file) || "스캔 전"}`;
+        meta.title = getSourceFolder(file);
         status.textContent = classificationState.className === "is-rejected" ? "버림" : classificationState.label;
         bestLabel.textContent = isBestFile(file) ? "★ BEST" : "☆ BEST";
         image.src = getImageUrl(file);
@@ -6071,21 +7082,38 @@
       syncSourceTypeControls(file);
       fullscreenSourceTypeSelect.disabled = false;
       renderFullscreenTagButtons(file);
+      renderFullscreenMetadata(file);
+    }
+
+    function renderFullscreenFileInfo(file, metadata = null) {
       fullscreenFileInfo.innerHTML = "";
       appendInfoField(fullscreenFileInfo, "파일명", file.name);
-      appendInfoField(fullscreenFileInfo, "모델", getFileModel(file));
-      appendInfoField(fullscreenFileInfo, "해상도", formatImageResolutionDetail(getFileImageSize(file) || "스캔 전"));
+      appendInfoField(fullscreenFileInfo, "원본 폴더", getSourceFolderName(file), { title: getSourceFolder(file) });
+      appendInfoField(fullscreenFileInfo, "모델", metadata?.modelName || getFileModel(file));
+      appendInfoField(fullscreenFileInfo, "해상도", formatImageResolutionDetail(metadata?.imageSize || getFileImageSize(file) || "스캔 전"));
+      appendInfoField(fullscreenFileInfo, "비율", getImageOrientationLabel(file));
       fullscreenFileInfo.dataset.fullText = fullscreenFileInfo.textContent || "";
+    }
+
+    function renderFullscreenMetadata(file) {
+      renderFullscreenFileInfo(file);
       const promptRequestId = fullscreenPromptRequestId + 1;
       fullscreenPromptRequestId = promptRequestId;
-      fullscreenPromptSummary.textContent = "프롬프트 확인 중...";
+      fullscreenPromptSummary.textContent = "메타데이터 읽는 중";
       fullscreenPromptSummary.dataset.fullText = fullscreenPromptSummary.textContent;
-      getDisplayPrompt(file)
-        .then((promptData) => {
+      analyzeFileMetadata(file)
+        .then((metadata) => {
           if (promptRequestId !== fullscreenPromptRequestId || visibleImageFiles[currentImageIndex] !== file) {
             return;
           }
 
+          const imageId = getImageId(file);
+          modelCache.set(imageId, normalizeModelName(metadata.modelName) || "알 수 없음");
+          imageSizeCache.set(imageId, metadata.imageSize);
+          syncImageDimensionsFromSizeText(file, metadata.imageSize, "fullscreen-metadata");
+          promptSearchCache.set(imageId, buildMetadataSearchText(metadata));
+          renderFullscreenFileInfo(file, metadata);
+          const promptData = getPromptDisplayDataFromMetadata(metadata);
           const promptText = formatPromptDisplayText(promptData);
           fullscreenPromptSummary.textContent = promptText;
           fullscreenPromptSummary.dataset.fullText = promptText;
@@ -6222,6 +7250,41 @@
       return getImageTags(file).some((item) => item.toLowerCase() === lowerTag);
     }
 
+    function hasTag(file, tagName) {
+      return imageHasTagIgnoreCase(file, tagName);
+    }
+
+    function hasRedTag(file) {
+      return hasTag(file, "red");
+    }
+
+    function matchesTagFilter(file) {
+      if (selectedTags.size === 0) {
+        return true;
+      }
+
+      const selectedTagList = [...selectedTags];
+      const matcher = (tag) => imageHasTag(file, tag);
+      return tagFilterMode === "and"
+        ? selectedTagList.every(matcher)
+        : selectedTagList.some(matcher);
+    }
+
+    function matchesRedOnlyFilter(file) {
+      return !showOnlyRed || hasRedTag(file);
+    }
+
+    function selectedTagsIncludeRed() {
+      return tagSetIncludesRed(selectedTags);
+    }
+
+    function showRedTaggedImages() {
+      if (hideRed) {
+        hideRed = false;
+        updateHideRedButton();
+      }
+    }
+
     function normalizeSearchText(value) {
       return String(value || "")
         .toLowerCase()
@@ -6313,6 +7376,7 @@
           const metadata = await analyzeFileMetadata(file);
           modelCache.set(imageId, normalizeModelName(metadata.modelName) || "알 수 없음");
           imageSizeCache.set(imageId, metadata.imageSize);
+          syncImageDimensionsFromSizeText(file, metadata.imageSize, "prompt-search-metadata");
         } catch {
           promptSearchCache.set(imageId, "");
         }
@@ -6379,6 +7443,122 @@
 
     function getSelectedFiles() {
       return visibleImageFiles.filter((file) => selectedImageIds.has(getImageId(file)));
+    }
+
+    function reconcileSelectionWithVisibleFiles() {
+      const visibleIds = new Set(visibleImageFiles.map(getImageId));
+      let changed = false;
+
+      selectedImageIds.forEach((imageId) => {
+        if (!visibleIds.has(imageId)) {
+          selectedImageIds.delete(imageId);
+          changed = true;
+        }
+      });
+
+      if (selectionAnchorImageId) {
+        const currentAnchorIndex = getVisibleFileIndexById(selectionAnchorImageId);
+
+        if (currentAnchorIndex === -1) {
+          setSelectionAnchor(null);
+          changed = true;
+        } else {
+          selectionAnchorIndex = currentAnchorIndex;
+          lastSelectedImageIndex = currentAnchorIndex;
+        }
+      }
+
+      if (Number.isInteger(lastSelectedImageIndex)) {
+        const lastFile = visibleImageFiles[lastSelectedImageIndex];
+
+        if (!lastFile || !visibleIds.has(getImageId(lastFile))) {
+          lastSelectedImageIndex = selectionAnchorIndex;
+          changed = true;
+        }
+      }
+
+      if (changed) {
+        logSelectionDebug("visible selection reconciled", {
+          selectedCount: selectedImageIds.size,
+          anchorIndex: selectionAnchorIndex
+        });
+      }
+    }
+
+    function logSelectionDebug(message, data = {}) {
+      if (!DEBUG_SELECTION && !DEBUG_MODE) {
+        return;
+      }
+
+      console.debug("[selection]", message, data);
+    }
+
+    function getVisibleFileIndexById(imageId) {
+      return visibleImageFiles.findIndex((file) => getImageId(file) === imageId);
+    }
+
+    function setSelectionAnchor(index) {
+      const nextIndex = Number.isInteger(index) && index >= 0 && index < visibleImageFiles.length
+        ? index
+        : null;
+      selectionAnchorIndex = nextIndex;
+      selectionAnchorImageId = nextIndex === null ? "" : getImageId(visibleImageFiles[nextIndex]);
+      lastSelectedImageIndex = selectionAnchorIndex;
+    }
+
+    function getSelectionAnchorIndex(fallbackIndex = null) {
+      if (selectionAnchorImageId) {
+        const currentAnchorIndex = getVisibleFileIndexById(selectionAnchorImageId);
+
+        if (currentAnchorIndex !== -1) {
+          selectionAnchorIndex = currentAnchorIndex;
+          return currentAnchorIndex;
+        }
+      }
+
+      if (Number.isInteger(lastSelectedImageIndex)) {
+        const lastFile = visibleImageFiles[lastSelectedImageIndex];
+
+        if (lastFile) {
+          return lastSelectedImageIndex;
+        }
+      }
+
+      return Number.isInteger(fallbackIndex) ? fallbackIndex : null;
+    }
+
+    function getSelectedOrContextImageIds(contextImageId = "") {
+      const selectedIds = [...selectedImageIds].filter((imageId) => getVisibleFileIndexById(imageId) !== -1);
+
+      if (selectedIds.length >= 2) {
+        return selectedIds;
+      }
+
+      if (selectedIds.length === 1 && (!contextImageId || selectedIds.includes(contextImageId))) {
+        return selectedIds;
+      }
+
+      if (!contextImageId && selectedIds.length > 0) {
+        return selectedIds;
+      }
+
+      return contextImageId ? [contextImageId] : [];
+    }
+
+    function getTargetImageIdsForTagAction(contextImageId = "") {
+      const targetImageIds = getSelectedOrContextImageIds(contextImageId);
+      logSelectionDebug("tag target ids", {
+        contextImageId,
+        targetImageIds,
+        selectedCount: selectedImageIds.size,
+        anchorIndex: selectionAnchorIndex
+      });
+      return targetImageIds;
+    }
+
+    function getTargetFilesForTagAction(contextFile = null) {
+      const contextImageId = contextFile ? getImageId(contextFile) : "";
+      return getFilesByImageIds(getTargetImageIdsForTagAction(contextImageId));
     }
 
     function getMobileShareFiles() {
@@ -6974,19 +8154,11 @@
     }
 
     function getTagTargetFiles(currentFile) {
-      const selectedFiles = getSelectedFiles();
-      return selectedFiles.length > 0 ? selectedFiles : [currentFile];
+      return getTargetFilesForTagAction(currentFile).filter(Boolean);
     }
 
     function getContextTargetFiles(file) {
-      const imageId = getImageId(file);
-      const selectedFiles = getSelectedFiles();
-
-      if (selectedImageIds.has(imageId) && selectedFiles.length > 0) {
-        return selectedFiles;
-      }
-
-      return [file];
+      return getTargetFilesForTagAction(file);
     }
 
     function refreshSelectedCardStates() {
@@ -6999,7 +8171,8 @@
     function clearGallerySelection() {
       clearPendingSingleClick();
       selectedImageIds.clear();
-      lastSelectedImageIndex = null;
+      setSelectionAnchor(null);
+      selectionAnchorIndex = null;
       refreshSelectedCardStates();
 
       if (isViewerPinned) {
@@ -7016,14 +8189,61 @@
       }
     }
 
-    function ensureGalleryRenderedForScroll(scrollTop) {
+    function shouldRenderMoreForScroll(scrollTop) {
       const buffer = 1200;
+      const targetBottom = scrollTop + mainArea.clientHeight + buffer;
 
-      while (
-        renderedGalleryCount < visibleImageFiles.length &&
-        mainArea.scrollHeight < scrollTop + mainArea.clientHeight + buffer
-      ) {
-        renderMoreGalleryItems();
+      if (renderedGalleryCount >= visibleImageFiles.length) {
+        return false;
+      }
+
+      if (gallerySpacer) {
+        return gallerySpacer.offsetTop < targetBottom;
+      }
+
+      return mainArea.scrollHeight < targetBottom;
+    }
+
+    function getScrollRenderBatchSize() {
+      return Math.max(12, Math.min(galleryBatchSize, getGalleryColumnCount() * 4));
+    }
+
+    function renderMoreForScroll(scrollTop, maxBatches = 2) {
+      let batches = 0;
+
+      while (shouldRenderMoreForScroll(scrollTop) && batches < maxBatches) {
+        const previousRenderedCount = renderedGalleryCount;
+        renderMoreGalleryItems(getScrollRenderBatchSize());
+        batches += 1;
+
+        if (renderedGalleryCount === previousRenderedCount) {
+          break;
+        }
+      }
+
+      return shouldRenderMoreForScroll(scrollTop);
+    }
+
+    function scheduleGalleryRenderContinuation(maxBatches = 2) {
+      if (renderContinuationFrameId || renderedGalleryCount >= visibleImageFiles.length) {
+        return;
+      }
+
+      renderContinuationFrameId = requestAnimationFrame(() => {
+        renderContinuationFrameId = null;
+        const needsMore = renderMoreForScroll(mainArea.scrollTop, maxBatches);
+
+        if (needsMore) {
+          scheduleGalleryRenderContinuation(maxBatches);
+        }
+      });
+    }
+
+    function ensureGalleryRenderedForScroll(scrollTop) {
+      const needsMore = renderMoreForScroll(scrollTop, 2);
+
+      if (needsMore) {
+        scheduleGalleryRenderContinuation(2);
       }
     }
 
@@ -7119,7 +8339,7 @@
 
       selectedImageIds.clear();
       selectedImageIds.add(getImageId(file));
-      lastSelectedImageIndex = currentImageIndex;
+      setSelectionAnchor(currentImageIndex);
       refreshSelectedCardStates();
 
       if (shouldScroll) {
@@ -7163,16 +8383,24 @@
 
       const centerIndex = getViewportCenterIndex();
       const remaining = backgroundPreloadFiles.slice(backgroundPreloadIndex);
+      const visibleOrder = new Map(visibleImageFiles.map((file, index) => [getImageId(file), index]));
       const selectedOrder = new Map(selectedImageFiles.map((file, index) => [getImageId(file), index]));
 
       remaining.sort((a, b) => {
-        const aIndex = selectedOrder.get(getImageId(a)) ?? centerIndex;
-        const bIndex = selectedOrder.get(getImageId(b)) ?? centerIndex;
+        const aImageId = getImageId(a);
+        const bImageId = getImageId(b);
+        const aIndex = visibleOrder.get(aImageId) ?? selectedOrder.get(aImageId) ?? centerIndex;
+        const bIndex = visibleOrder.get(bImageId) ?? selectedOrder.get(bImageId) ?? centerIndex;
         return Math.abs(aIndex - centerIndex) - Math.abs(bIndex - centerIndex) || b.lastModified - a.lastModified;
       });
 
       backgroundPreloadFiles = remaining;
       backgroundPreloadIndex = 0;
+      debugLog("scroll", "백그라운드 queue 재정렬", {
+        centerIndex,
+        thumbnailQueueLength: backgroundPreloadFiles.length,
+        metadataQueueLength: backgroundPreloadFiles.length
+      }, 1000);
       scheduleBackgroundPreload(900);
     }
 
@@ -7213,6 +8441,12 @@
 
     function hideTagFilterMenu() {
       tagFilterMenu.classList.remove("is-open");
+    }
+
+    function openTagFilterMenu() {
+      syncStagedTagFilterFromApplied();
+      renderTagFilter();
+      tagFilterMenu.classList.add("is-open");
     }
 
     function positionContextMenu(menu, x, y) {
@@ -7460,14 +8694,14 @@
 
     function refreshFilesAfterContextAction(files, shouldRender = false) {
       const selectionContext = createPostFilterSelectionContext(files);
-      const anchorImageId = getNearestVisibleAnchorId(files);
       updateStats();
       renderTagList();
       renderModelList();
 
       if (shouldRender) {
         renderGallery({ preserveScroll: true });
-        applySelectionAfterFilterChange(selectionContext, anchorImageId);
+        const nextImageId = restoreSelectionAfterClassification(selectionContext);
+        updateLastUndoContextAfterClassification(files, nextImageId);
         return;
       }
 
@@ -7568,9 +8802,14 @@
       }
 
       currentImageIndex = index;
-      lastSelectedImageIndex = index;
+      setSelectionAnchor(index);
       refreshSelectedCardStates();
       showCurrentImage();
+      logSelectionDebug("right click target", {
+        imageId,
+        selectedCount: selectedImageIds.size,
+        anchorIndex: selectionAnchorIndex
+      });
 
       if (shouldOpenPanel) {
         setViewerOpen(true);
@@ -7739,7 +8978,7 @@
 
       if (index >= 0) {
         currentImageIndex = index;
-        lastSelectedImageIndex = index;
+        setSelectionAnchor(index);
       }
 
       if (wasSelected) {
@@ -7749,6 +8988,12 @@
       }
 
       refreshSelectedCardStates();
+      logSelectionDebug("ctrl click toggle", {
+        imageId,
+        wasSelected,
+        selectedCount: selectedImageIds.size,
+        anchorIndex: selectionAnchorIndex
+      });
 
       if (shouldOpenViewer && !wasSelected) {
         if (index >= 0) {
@@ -7757,10 +9002,13 @@
       }
     }
 
-    function addImageRangeToSelection(startIndex, endIndex) {
+    function addImageRangeToSelection(startIndex, endIndex, options = {}) {
       const start = Math.min(startIndex, endIndex);
       const end = Math.max(startIndex, endIndex);
-      selectedImageIds.clear();
+
+      if (options.additive !== true) {
+        selectedImageIds.clear();
+      }
 
       for (let index = start; index <= end; index += 1) {
         const file = visibleImageFiles[index];
@@ -7773,6 +9021,13 @@
       lastSelectedImageIndex = endIndex;
       refreshSelectedCardStates();
       openViewer(endIndex);
+      logSelectionDebug("shift range select", {
+        startIndex,
+        endIndex,
+        additive: options.additive === true,
+        selectedCount: selectedImageIds.size,
+        anchorIndex: selectionAnchorIndex
+      });
     }
 
     function toggleSelectAllVisible() {
@@ -7784,12 +9039,12 @@
 
       if (allVisibleSelected) {
         selectedImageIds.clear();
-        lastSelectedImageIndex = null;
+        setSelectionAnchor(null);
       } else {
         visibleImageFiles.forEach((file) => {
           selectedImageIds.add(getImageId(file));
         });
-        lastSelectedImageIndex = currentImageIndex;
+        setSelectionAnchor(currentImageIndex);
       }
 
       refreshSelectedCardStates();
@@ -7799,8 +9054,12 @@
       visibleImageFiles.forEach((file) => {
         selectedImageIds.add(getImageId(file));
       });
-      lastSelectedImageIndex = visibleImageFiles.length > 0 ? visibleImageFiles.length - 1 : null;
+      setSelectionAnchor(visibleImageFiles.length > 0 ? visibleImageFiles.length - 1 : null);
       refreshSelectedCardStates();
+      logSelectionDebug("ctrl+a select all", {
+        selectedCount: selectedImageIds.size,
+        anchorIndex: selectionAnchorIndex
+      });
     }
 
     function addTagToImage(file, tag, savedTags = getTags()) {
@@ -7830,9 +9089,63 @@
       tagFilterButton.classList.toggle("is-active", tags.length > 0);
     }
 
+    function syncStagedTagFilterFromApplied() {
+      const validTags = new Set(getTagList());
+      selectedTags = new Set([...selectedTags].filter((tag) => validTags.has(tag)));
+      stagedTagFilterTags = new Set([...selectedTags]);
+      stagedTagFilterMode = tagFilterMode;
+    }
+
+    function tagSetIncludesRed(tagSet) {
+      return [...tagSet].some((tag) => String(tag).toLowerCase() === "red");
+    }
+
+    function applyStagedTagFilter() {
+      selectedTags = new Set(stagedTagFilterTags);
+      tagFilterMode = stagedTagFilterMode;
+
+      if (tagSetIncludesRed(selectedTags)) {
+        showRedTaggedImages();
+      }
+
+      updateTagFilterButton();
+      renderTagList();
+      renderGallery();
+      hideTagFilterMenu();
+    }
+
+    function createTagFilterActions() {
+      const actions = document.createElement("div");
+      const closeButton = document.createElement("button");
+      const applyButton = document.createElement("button");
+
+      actions.className = "tag-filter-actions";
+      closeButton.className = "filter-button";
+      applyButton.className = "filter-button tag-filter-apply";
+      closeButton.type = "button";
+      applyButton.type = "button";
+      closeButton.textContent = "닫기";
+      applyButton.textContent = "적용";
+
+      closeButton.addEventListener("click", (event) => {
+        event.stopPropagation();
+        hideTagFilterMenu();
+      });
+
+      applyButton.addEventListener("click", (event) => {
+        event.stopPropagation();
+        applyStagedTagFilter();
+      });
+
+      actions.appendChild(closeButton);
+      actions.appendChild(applyButton);
+      return actions;
+    }
+
     function renderTagFilter() {
       const validTags = new Set(getTagList());
       selectedTags = new Set([...selectedTags].filter((tag) => validTags.has(tag)));
+      stagedTagFilterTags = new Set([...stagedTagFilterTags].filter((tag) => validTags.has(tag)));
       tagFilterMenu.innerHTML = "";
 
       if (validTags.size === 0) {
@@ -7840,6 +9153,7 @@
         empty.className = "tag-filter-empty";
         empty.textContent = "아직 태그가 없어요.";
         tagFilterMenu.appendChild(empty);
+        tagFilterMenu.appendChild(createTagFilterActions());
         updateTagFilterButton();
         return;
       }
@@ -7861,21 +9175,19 @@
       andButton.type = "button";
       orButton.textContent = "OR";
       andButton.textContent = "AND";
-      orButton.classList.toggle("is-active", tagFilterMode === "or");
-      andButton.classList.toggle("is-active", tagFilterMode === "and");
+      orButton.classList.toggle("is-active", stagedTagFilterMode === "or");
+      andButton.classList.toggle("is-active", stagedTagFilterMode === "and");
 
       orButton.addEventListener("click", (event) => {
         event.stopPropagation();
-        tagFilterMode = "or";
+        stagedTagFilterMode = "or";
         renderTagFilter();
-        renderGallery();
       });
 
       andButton.addEventListener("click", (event) => {
         event.stopPropagation();
-        tagFilterMode = "and";
+        stagedTagFilterMode = "and";
         renderTagFilter();
-        renderGallery();
       });
 
       condition.appendChild(orButton);
@@ -7889,10 +9201,8 @@
       clearButton.textContent = "태그 필터 해제";
       clearButton.addEventListener("click", (event) => {
         event.stopPropagation();
-        selectedTags.clear();
+        stagedTagFilterTags.clear();
         renderTagFilter();
-        renderTagList();
-        renderGallery();
       });
       tagFilterMenu.appendChild(clearButton);
       list.className = "tag-filter-list";
@@ -7904,21 +9214,21 @@
 
         label.className = "tag-filter-option";
         checkbox.type = "checkbox";
-        checkbox.checked = selectedTags.has(tag);
+        checkbox.checked = stagedTagFilterTags.has(tag);
         text.textContent = `${tag} (${tagCounts.get(tag) || 0}장)`;
+
+        label.addEventListener("click", (event) => {
+          event.stopPropagation();
+        });
 
         checkbox.addEventListener("change", (event) => {
           event.stopPropagation();
 
           if (checkbox.checked) {
-            selectedTags.add(tag);
+            stagedTagFilterTags.add(tag);
           } else {
-            selectedTags.delete(tag);
+            stagedTagFilterTags.delete(tag);
           }
-
-          updateTagFilterButton();
-          renderTagList();
-          renderGallery();
         });
 
         label.appendChild(checkbox);
@@ -7927,6 +9237,7 @@
       });
 
       tagFilterMenu.appendChild(list);
+      tagFilterMenu.appendChild(createTagFilterActions());
       updateTagFilterButton();
     }
 
@@ -7966,11 +9277,46 @@
     }
 
     function getFileImageSize(file) {
-      return imageSizeCache.get(getImageId(file)) || "";
+      const cachedSize = imageSizeCache.get(getImageId(file));
+
+      if (cachedSize) {
+        return cachedSize;
+      }
+
+      return formatImageSizeValue(getImageDimensions(file));
     }
 
     function getLongSideFromImageSize(size) {
       return size ? Math.max(size.width, size.height) : 0;
+    }
+
+    function getImageOrientation(file) {
+      const size = getImageDimensions(file);
+
+      if (!size) {
+        return "";
+      }
+
+      if (size.width > size.height) {
+        return "landscape";
+      }
+
+      if (size.height > size.width) {
+        return "portrait";
+      }
+
+      return "square";
+    }
+
+    function getImageOrientationLabel(file) {
+      const orientation = getImageOrientation(file);
+      return orientation === "landscape"
+        ? "가로형"
+        : orientation === "portrait"
+        ? "세로형"
+        : orientation === "square"
+        ? "정사각형"
+        : "비율 미확인";
     }
 
     function formatImageResolutionDetail(value) {
@@ -8017,9 +9363,12 @@
         return true;
       }
 
-      const size = parseImageSizeValue(getFileImageSize(file));
+      const size = getImageDimensions(file);
 
       if (!size) {
+        if (selectedOrientationFilter) {
+          queueOrientationDimensionScan(file);
+        }
         return false;
       }
 
@@ -8042,6 +9391,115 @@
       return true;
     }
 
+    function matchesOrientationFilter(file) {
+      if (!selectedOrientationFilter) {
+        return true;
+      }
+
+      const orientation = getImageOrientation(file);
+
+      if (!orientation) {
+        queueOrientationDimensionScan(file);
+        logOrientationFilterDebug("filter result", {
+          imageId: getImageId(file),
+          path: getOriginalFilePath(file),
+          orientationFilter: selectedOrientationFilter,
+          result: false,
+          reason: imageDimensionFailed.has(getImageId(file))
+            ? "excluded reason: dimension read failed"
+            : "excluded reason: unknown dimensions"
+        });
+        return false;
+      }
+
+      const isMatch = orientation === selectedOrientationFilter;
+      logOrientationFilterDebug("filter result", {
+        imageId: getImageId(file),
+        path: getOriginalFilePath(file),
+        width: getImageDimensions(file)?.width,
+        height: getImageDimensions(file)?.height,
+        orientation,
+        orientationFilter: selectedOrientationFilter,
+        result: isMatch,
+        reason: isMatch ? `included reason: ${orientation}` : `excluded reason: ${orientation}`
+      });
+
+      return isMatch;
+    }
+
+    function queueOrientationDimensionScan(file) {
+      const imageId = getImageId(file);
+
+      if (!selectedOrientationFilter ||
+          imageDimensionFailed.has(imageId) ||
+          imageDimensionPromises.has(imageId) ||
+          getImageDimensions(file)) {
+        return;
+      }
+
+      pendingOrientationDimensionFiles.set(imageId, file);
+      scheduleOrientationDimensionScan();
+    }
+
+    function scheduleOrientationDimensionScan() {
+      if (!selectedOrientationFilter || orientationDimensionScanBusy || orientationDimensionScanTimer) {
+        return;
+      }
+
+      orientationDimensionScanTimer = setTimeout(() => {
+        orientationDimensionScanTimer = null;
+        processOrientationDimensionScan();
+      }, 0);
+    }
+
+    async function processOrientationDimensionScan() {
+      if (orientationDimensionScanBusy || !selectedOrientationFilter) {
+        return;
+      }
+
+      orientationDimensionScanBusy = true;
+      const runId = orientationDimensionScanRun + 1;
+      orientationDimensionScanRun = runId;
+
+      try {
+        while (selectedOrientationFilter && pendingOrientationDimensionFiles.size > 0) {
+          const files = [...pendingOrientationDimensionFiles.values()].slice(0, 30);
+          files.forEach((file) => pendingOrientationDimensionFiles.delete(getImageId(file)));
+
+          for (let index = 0; index < files.length; index += 1) {
+            if (runId !== orientationDimensionScanRun || !selectedOrientationFilter) {
+              return;
+            }
+
+            const file = files[index];
+            const dimensions = await ensureImageDimensionsLoaded(file);
+
+            logOrientationFilterDebug("dimension scan item", {
+              imageId: getImageId(file),
+              path: getOriginalFilePath(file),
+              width: dimensions?.width || 0,
+              height: dimensions?.height || 0,
+              orientation: getImageOrientation(file),
+              source: dimensions?.source || "failed"
+            });
+
+            if ((index + 1) % 10 === 0) {
+              await new Promise((resolve) => setTimeout(resolve, 0));
+            }
+          }
+
+          renderGallery({ preserveScroll: true });
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        }
+      } finally {
+        orientationDimensionScanBusy = false;
+
+        if (selectedOrientationFilter && pendingOrientationDimensionFiles.size > 0) {
+          scheduleOrientationDimensionScan();
+        }
+      }
+    }
+
     function isUnreviewedFile(
       file,
       favoriteSet = new Set(getFavorites()),
@@ -8054,8 +9512,7 @@
         !bestSet.has(imageId) &&
         !favoriteSet.has(imageId) &&
         !secondarySet.has(imageId) &&
-        !rejectedSet.has(imageId) &&
-        !imageHasTagIgnoreCase(file, "red");
+        !rejectedSet.has(imageId);
     }
 
     function getDisplayName(file) {
@@ -8104,18 +9561,29 @@
       showOnlySecondary = false;
       hideRejected = true;
       hideRed = true;
+      showOnlyRed = false;
       showOnlyRejected = false;
       showOnlyUnreviewed = false;
       showOnlyDuplicates = false;
       selectedTags.clear();
       tagFilterMode = "or";
+      stagedTagFilterTags.clear();
+      stagedTagFilterMode = "or";
       selectedModel = "";
+      selectedSourceFolder = "";
       selectedSizeFilter = "";
+      selectedOrientationFilter = "";
       selectedSourceType = "";
+      pendingOrientationDimensionFiles.clear();
+      orientationDimensionScanRun += 1;
+      if (orientationDimensionScanTimer) {
+        clearTimeout(orientationDimensionScanTimer);
+        orientationDimensionScanTimer = null;
+      }
       searchQuery = "";
       searchInput.value = "";
       selectedImageIds.clear();
-      lastSelectedImageIndex = null;
+      setSelectionAnchor(null);
       currentImageIndex = 0;
       renderedGalleryCount = 0;
       gallerySpacer = null;
@@ -8138,6 +9606,7 @@
       secondaryFilterButton.textContent = "2군만 보기";
       updateHideRejectedButton();
       updateHideRedButton();
+      updateRedOnlyButton();
       rejectedOnlyButton.classList.remove("is-active");
       rejectedOnlyButton.textContent = "버림만 보기";
       unreviewedButton.classList.remove("is-active");
@@ -8147,9 +9616,12 @@
       updateUnreviewedHighlightButton();
       modelFilter.value = "";
       updateModelFilterWidth();
+      folderFilter.value = "";
       sizeFilter.value = "";
+      orientationFilter.value = "";
       sourceTypeFilter.value = "";
       renderTagFilter();
+      renderFolderFilter();
 
       mainArea.scrollTop = 0;
       renderGallery();
@@ -8183,6 +9655,31 @@
 
       modelFilter.value = previousValue;
       updateModelFilterWidth();
+    }
+
+    function renderFolderFilter() {
+      const previousValue = selectedSourceFolder;
+      const folderOptions = getSourceFolderOptions();
+
+      folderFilter.innerHTML = '<option value="">폴더 전체</option>';
+      folderOptions.forEach((folder) => {
+        const count = selectedImageFiles.filter((file) => getSourceFolder(file) === folder.path).length;
+        const option = document.createElement("option");
+        option.value = folder.path;
+        option.textContent = `${folder.name} (${count})`;
+        option.title = folder.path;
+        folderFilter.appendChild(option);
+      });
+
+      selectedSourceFolder = folderOptions.some((folder) => folder.path === previousValue)
+        ? previousValue
+        : "";
+      folderFilter.value = selectedSourceFolder;
+      folderFilter.title = selectedSourceFolder || "모든 폴더 이미지 표시";
+      debugLog("folder", "폴더 필터 옵션 갱신", {
+        optionCount: folderOptions.length,
+        selectedSourceFolder
+      }, 500);
     }
 
     function updateModelFilterWidth() {
@@ -8396,6 +9893,10 @@
           } else {
             selectedTags.add(tag);
           }
+          if (selectedTagsIncludeRed()) {
+            showRedTaggedImages();
+          }
+          syncStagedTagFilterFromApplied();
           renderTagFilter();
           renderGallery();
           renderTagList();
@@ -8483,25 +9984,31 @@
         return;
       }
 
+      const targetFiles = getTagTargetFiles(file);
+
       getTagList().forEach((tag) => {
         const button = document.createElement("button");
+        const taggedCount = targetFiles.filter((targetFile) => imageHasTag(targetFile, tag)).length;
         button.className = "tag-button";
         button.type = "button";
         button.textContent = tag;
-        button.classList.toggle("is-active", imageHasTag(file, tag));
+        button.classList.toggle("is-active", taggedCount === targetFiles.length && targetFiles.length > 0);
+        button.classList.toggle("is-partial", taggedCount > 0 && taggedCount < targetFiles.length);
         button.title = "왼쪽 클릭: 적용/해제 · 오른쪽 클릭: 태그 삭제";
 
         button.addEventListener("click", (event) => {
           event.stopPropagation();
-          const shouldAdd = !imageHasTag(file, tag);
-          toggleTag(file, tag);
+          const shouldAdd = taggedCount < targetFiles.length;
+          const changedCount = setTagForFiles(targetFiles, tag, shouldAdd);
           renderFullscreenTagButtons(file);
           renderTagButtons(file);
-          refreshCardState(file);
+          targetFiles.forEach(refreshCardState);
           updateStats();
-          scheduleTagControlsRefresh();
-          if (hideRed && shouldAdd && tag.toLowerCase() === "red") {
-            refreshFilesAfterContextAction([file], true);
+          if (changedCount > 0) {
+            scheduleTagControlsRefresh();
+          }
+          if (selectedTags.size > 0 || (hideRed && shouldAdd && tag.toLowerCase() === "red")) {
+            refreshFilesAfterContextAction(targetFiles, true);
           }
         });
 
@@ -8532,16 +10039,17 @@
         return;
       }
 
-      setTagForFiles([file], cleanTag, true);
+      const targetFiles = getTagTargetFiles(file);
+      setTagForFiles(targetFiles, cleanTag, true);
       fullscreenTagInput.value = "";
       renderTagFilter();
       renderTagList();
       renderFullscreenTagButtons(file);
       renderTagButtons(file);
-      refreshCardState(file);
+      targetFiles.forEach(refreshCardState);
       updateStats();
       if (hideRed && cleanTag.toLowerCase() === "red") {
-        refreshFilesAfterContextAction([file], true);
+        refreshFilesAfterContextAction(targetFiles, true);
       }
     }
 
@@ -8564,6 +10072,7 @@
           const imageId = getImageId(file);
           modelCache.set(imageId, normalizeModelName(metadata.modelName) || "알 수 없음");
           imageSizeCache.set(imageId, metadata.imageSize);
+          syncImageDimensionsFromSizeText(file, metadata.imageSize, "model-scan-metadata");
           promptSearchCache.set(imageId, buildMetadataSearchText(metadata));
         } catch {
           const imageId = getImageId(file);
@@ -8583,6 +10092,7 @@
 
       applyModelAutoTags();
       renderModelFilter();
+      renderFolderFilter();
       renderModelList();
       renderTagFilter();
       renderTagList();
@@ -8714,6 +10224,7 @@
       }
 
       const ids = files.map(getImageId);
+      const undoContext = captureViewerUndoContext(type, files);
       const beforeStates = files.map(getImageState);
       const favorites = new Set(getFavorites());
       const secondary = new Set(getSecondary());
@@ -8755,44 +10266,12 @@
       saveSecondary([...secondary]);
       saveRejected([...rejected]);
       saveBest([...best]);
-      rememberBatchAction(beforeStates, files.map(getImageState));
+      rememberBatchAction(beforeStates, files.map(getImageState), undoContext);
       return shouldSet;
     }
 
-    function getNearestVisibleAnchorId(changedFiles) {
-      const changedIds = new Set(changedFiles.map(getImageId));
-
-      if (visibleImageFiles.length === 0) {
-        return "";
-      }
-
-      for (let offset = 0; offset < visibleImageFiles.length; offset += 1) {
-        const forward = currentImageIndex + offset;
-
-        if (forward < visibleImageFiles.length) {
-          const forwardFile = visibleImageFiles[forward];
-
-          if (!changedIds.has(getImageId(forwardFile))) {
-            return getImageId(forwardFile);
-          }
-        }
-
-        const backward = currentImageIndex - offset - 1;
-
-        if (backward >= 0) {
-          const backwardFile = visibleImageFiles[backward];
-
-          if (!changedIds.has(getImageId(backwardFile))) {
-            return getImageId(backwardFile);
-          }
-        }
-      }
-
-      return "";
-    }
-
     function getHiddenSelectionMoveMode() {
-      const storedMode = localStorage.getItem(hiddenSelectionMoveKey) || "previous";
+      const storedMode = localStorage.getItem(hiddenSelectionMoveKey) || "next";
       const normalizedMode = {
         previous: "previous",
         left: "previous",
@@ -8814,38 +10293,247 @@
     }
 
     function createPostFilterSelectionContext(changedFiles) {
+      const changedIds = new Set(changedFiles.map(getImageId));
+      const previousVisibleIds = visibleImageFiles.map(getImageId);
+      const selectedVisibleIndexes = previousVisibleIds
+        .map((imageId, index) => (changedIds.has(imageId) ? index : -1))
+        .filter((index) => index !== -1);
+      const firstSelectedIndex = selectedVisibleIndexes.length > 0
+        ? Math.min(...selectedVisibleIndexes)
+        : currentImageIndex;
+      const lastSelectedIndex = selectedVisibleIndexes.length > 0
+        ? Math.max(...selectedVisibleIndexes)
+        : currentImageIndex;
+
       return {
+        previousVisibleIds,
+        selectedVisibleIndexes,
+        firstSelectedIndex,
+        lastSelectedIndex,
+        previousScrollTop: mainArea.scrollTop,
         previousActiveId: getCurrentImageId(),
         previousActiveIndex: currentImageIndex,
-        changedIds: new Set(changedFiles.map(getImageId))
+        changedIds
       };
+    }
+
+    function captureViewerUndoContext(actionType, files) {
+      const affectedImageIds = files.map(getImageId);
+      const viewerImageIdBeforeAction = getCurrentImageId();
+      const viewerVisibleIndexBeforeAction = currentImageIndex;
+      const viewerWasOpen = fullscreenViewer.classList.contains("is-open");
+      const isFullscreenAction = viewerWasOpen &&
+        affectedImageIds.length === 1 &&
+        affectedImageIds.includes(viewerImageIdBeforeAction);
+
+      return {
+        actionType,
+        affectedImageIds,
+        viewerWasOpen,
+        isFullscreenAction,
+        viewerImageIdBeforeAction,
+        viewerVisibleIndexBeforeAction,
+        previousVisibleIds: visibleImageFiles.map(getImageId),
+        previousScrollTop: mainArea.scrollTop,
+        nextImageIdAfterAction: ""
+      };
+    }
+
+    function updateLastUndoContextAfterClassification(files, nextImageId) {
+      const lastAction = actionHistory[actionHistory.length - 1];
+
+      if (!lastAction?.undoContext) {
+        return;
+      }
+
+      const affectedImageIds = files.map(getImageId).sort();
+      const storedImageIds = [...(lastAction.undoContext.affectedImageIds || [])].sort();
+      const isSameAction = affectedImageIds.length === storedImageIds.length &&
+        affectedImageIds.every((imageId, index) => imageId === storedImageIds[index]);
+
+      if (isSameAction) {
+        lastAction.undoContext.nextImageIdAfterAction = nextImageId || "";
+      }
     }
 
     function getVisibleIndexById(imageId) {
       return visibleImageFiles.findIndex((file) => getImageId(file) === imageId);
     }
 
-    function chooseHiddenReplacementIndex(previousIndex) {
+    function findVisibleIndexByImageId(imageId) {
+      return getVisibleIndexById(imageId);
+    }
+
+    function getFirstVisibleCandidateId(candidateIds) {
+      return candidateIds.find((imageId) => imageId && getVisibleIndexById(imageId) !== -1) || "";
+    }
+
+    function getForwardCandidateIds(context) {
+      return context.previousVisibleIds.slice(context.lastSelectedIndex + 1);
+    }
+
+    function getBackwardCandidateIds(context) {
+      return context.previousVisibleIds.slice(0, Math.max(0, context.firstSelectedIndex)).reverse();
+    }
+
+    function getNextSelectionAfterBatchAction(context) {
       if (visibleImageFiles.length === 0) {
-        return -1;
+        return "";
       }
 
       const mode = getHiddenSelectionMoveMode();
 
       if (mode === "none") {
-        return -1;
+        return "";
       }
 
-      if (mode === "next") {
-        return Math.min(Math.max(previousIndex, 0), visibleImageFiles.length - 1);
+      const previousActiveStillVisible = !context.changedIds.has(context.previousActiveId) &&
+        getVisibleIndexById(context.previousActiveId) !== -1;
+
+      if (previousActiveStillVisible) {
+        return context.previousActiveId;
       }
 
-      return Math.min(Math.max(previousIndex - 1, 0), visibleImageFiles.length - 1);
+      const forwardCandidateId = getFirstVisibleCandidateId(getForwardCandidateIds(context));
+      const backwardCandidateId = getFirstVisibleCandidateId(getBackwardCandidateIds(context));
+
+      if (mode === "previous") {
+        return backwardCandidateId || forwardCandidateId;
+      }
+
+      return forwardCandidateId || backwardCandidateId;
+    }
+
+    function scrollSelectedImageIntoView(imageId = getCurrentImageId()) {
+      const index = getVisibleIndexById(imageId);
+
+      if (index === -1) {
+        return;
+      }
+
+      ensureGalleryRenderedToIndex(index);
+      requestAnimationFrame(() => {
+        const card = getGalleryCardById(imageId);
+
+        if (!card) {
+          return;
+        }
+
+        card.scrollIntoView({ block: "nearest", inline: "nearest" });
+        card.focus({ preventScroll: true });
+      });
+    }
+
+    function syncGallerySelectionWithViewer(imageId) {
+      const index = findVisibleIndexByImageId(imageId);
+
+      if (index === -1) {
+        return false;
+      }
+
+      currentImageIndex = index;
+      selectedImageIds.clear();
+      selectedImageIds.add(imageId);
+      setSelectionAnchor(index);
+      refreshSelectedCardStates();
+      return true;
+    }
+
+    function focusViewerImageById(imageId, options = {}) {
+      if (!syncGallerySelectionWithViewer(imageId)) {
+        return false;
+      }
+
+      if (options.scroll !== false) {
+        scrollSelectedImageIntoView(imageId);
+      }
+
+      if (viewer.classList.contains("is-open")) {
+        showCurrentImage();
+      }
+
+      if (fullscreenViewer.classList.contains("is-open")) {
+        updateFullscreenImage();
+      }
+
+      return true;
+    }
+
+    function restoreViewerFocusAfterUndo(previousAction, previousStates) {
+      const undoContext = previousAction?.undoContext;
+
+      if (!undoContext?.isFullscreenAction || !undoContext.viewerWasOpen || !fullscreenViewer.classList.contains("is-open")) {
+        return false;
+      }
+
+      const candidateIds = [
+        undoContext.viewerImageIdBeforeAction,
+        ...(undoContext.affectedImageIds || []),
+        ...previousStates.map((state) => state.imageId)
+      ].filter(Boolean);
+      const restoredImageId = getFirstVisibleCandidateId(candidateIds);
+
+      if (!restoredImageId) {
+        return false;
+      }
+
+      return focusViewerImageById(restoredImageId, { scroll: true });
+    }
+
+    function focusImageAfterVisibleListChange(imageId) {
+      if (!selectCardById(imageId, { openPanel: true, scroll: true })) {
+        clearActiveSelectionAfterFilter();
+        return false;
+      }
+
+      return true;
+    }
+
+    function selectCardById(imageId, options = {}) {
+      const index = getVisibleIndexById(imageId);
+
+      if (index === -1) {
+        return false;
+      }
+
+      currentImageIndex = index;
+      selectedImageIds.clear();
+      selectedImageIds.add(imageId);
+      setSelectionAnchor(index);
+      refreshSelectedCardStates();
+
+      if (options.openPanel !== false) {
+        showCurrentImage();
+      }
+
+      if (options.scroll !== false) {
+        scrollSelectedImageIntoView(imageId);
+      }
+
+      return true;
+    }
+
+    function restoreSelectionAfterClassification(context) {
+      const nextImageId = getNextSelectionAfterBatchAction(context);
+      logSelectionDebug("next focus after classification", {
+        nextImageId,
+        firstSelectedIndex: context.firstSelectedIndex,
+        lastSelectedIndex: context.lastSelectedIndex,
+        selectedIndexes: context.selectedVisibleIndexes
+      });
+
+      if (!nextImageId) {
+        clearActiveSelectionAfterFilter();
+        return "";
+      }
+
+      focusImageAfterVisibleListChange(nextImageId);
+      return nextImageId;
     }
 
     function clearActiveSelectionAfterFilter() {
       selectedImageIds.clear();
-      lastSelectedImageIndex = null;
+      setSelectionAnchor(null);
       currentImageIndex = visibleImageFiles.length > 0
         ? Math.min(currentImageIndex, visibleImageFiles.length - 1)
         : 0;
@@ -8853,41 +10541,7 @@
       setViewerOpen(false);
     }
 
-    function applySelectionAfterFilterChange(context, fallbackImageId = "") {
-      const previousIndex = getVisibleIndexById(context.previousActiveId);
-
-      if (previousIndex !== -1) {
-        currentImageIndex = previousIndex;
-        selectCurrentImageOnly(false);
-        showCurrentImage();
-        scrollCurrentCardIntoViewIfNeeded();
-        return;
-      }
-
-      const fallbackIndex = getVisibleIndexById(fallbackImageId);
-
-      if (!context.changedIds.has(context.previousActiveId) && fallbackIndex !== -1) {
-        currentImageIndex = fallbackIndex;
-        selectCurrentImageOnly(false);
-        showCurrentImage();
-        scrollCurrentCardIntoViewIfNeeded();
-        return;
-      }
-
-      const replacementIndex = chooseHiddenReplacementIndex(context.previousActiveIndex);
-
-      if (replacementIndex === -1) {
-        clearActiveSelectionAfterFilter();
-        return;
-      }
-
-      currentImageIndex = replacementIndex;
-      selectCurrentImageOnly(false);
-      showCurrentImage();
-      scrollCurrentCardIntoViewIfNeeded();
-    }
-
-    function refreshAfterClassification(files, shouldRenderGallery, anchorImageId = "") {
+    function refreshAfterClassification(files, shouldRenderGallery) {
       const selectionContext = createPostFilterSelectionContext(files);
       updateStats();
 
@@ -8899,7 +10553,8 @@
           return;
         }
 
-        applySelectionAfterFilterChange(selectionContext, anchorImageId);
+        const nextImageId = restoreSelectionAfterClassification(selectionContext);
+        updateLastUndoContextAfterClassification(files, nextImageId);
         return;
       }
 
@@ -8914,17 +10569,17 @@
         return;
       }
 
-      const anchorImageId = getNearestVisibleAnchorId(files);
       const isNowSet = applyClassificationToFiles(files, type);
       const shouldRenderGallery = showOnlyUnreviewed ||
         showOnlyRejected ||
+        (type === "favorite" && showOnlyBest && !isNowSet) ||
         (type === "favorite" && showOnlyFavorites && !isNowSet) ||
         (type === "favorite" && showOnlySecondary) ||
         (type === "secondary" && showOnlySecondary && !isNowSet) ||
-        (type === "secondary" && showOnlyFavorites) ||
-        (type === "rejected" && (hideRejected || showOnlyFavorites || showOnlySecondary));
+        (type === "secondary" && (showOnlyFavorites || showOnlyBest)) ||
+        (type === "rejected" && (hideRejected || showOnlyFavorites || showOnlySecondary || showOnlyBest));
 
-      refreshAfterClassification(files, shouldRenderGallery, anchorImageId);
+      refreshAfterClassification(files, shouldRenderGallery);
     }
 
     async function trashRejectedFiles() {
@@ -9078,6 +10733,10 @@
       renderGallery({ preserveScroll: true, ensureImageId });
       updateStats();
 
+      if (restoreViewerFocusAfterUndo(previousAction, previousStates)) {
+        return;
+      }
+
       if (!viewer.classList.contains("is-open")) {
         return;
       }
@@ -9097,7 +10756,7 @@
         currentImageIndex = previousIndex;
       }
 
-      lastSelectedImageIndex = currentImageIndex;
+      setSelectionAnchor(currentImageIndex);
       refreshSelectedCardStates();
       showCurrentImage();
     }
@@ -9155,8 +10814,28 @@
       return folderPathValue ? [folderPathValue] : [];
     }
 
+    function getPathKey(pathValue = "") {
+      return String(pathValue || "").replaceAll("\\", "/").toLowerCase();
+    }
+
+    function uniqueFolderPaths(folderPathValue = "") {
+      const seenPaths = new Set();
+      return normalizeFolderPaths(folderPathValue).filter((folderPath) => {
+        const key = getPathKey(folderPath);
+
+        if (!key || seenPaths.has(key)) {
+          return false;
+        }
+
+        seenPaths.add(key);
+        return true;
+      });
+    }
+
     function getSavedFolderPaths() {
-      const savedValue = localStorage.getItem(lastFolderKey);
+      const savedValue = savedFolderMemoryKeys
+        .map((key) => localStorage.getItem(key))
+        .find(Boolean);
 
       if (!savedValue) {
         return [];
@@ -9171,31 +10850,42 @@
     }
 
     function saveFolderPaths(folderPaths) {
-      const normalizedPaths = normalizeFolderPaths(folderPaths);
+      const normalizedPaths = uniqueFolderPaths(folderPaths);
 
       if (normalizedPaths.length > 0) {
         localStorage.setItem(lastFolderKey, JSON.stringify(normalizedPaths));
       }
     }
 
+    function clearSavedFolderKeys() {
+      savedFolderMemoryKeys.forEach((key) => {
+        localStorage.removeItem(key);
+      });
+    }
+
     function clearSavedFolderMemory() {
-      localStorage.removeItem(lastFolderKey);
+      clearSavedFolderKeys();
       renderInitialEmptyState();
       countText.textContent = "저장된 폴더 기억을 초기화했습니다. 현재 열려 있는 폴더는 유지됩니다. 다음 실행부터 자동으로 폴더를 열지 않습니다.";
     }
 
     function getFolderLabel(folderPathValue) {
-      const paths = normalizeFolderPaths(folderPathValue);
+      const paths = uniqueFolderPaths(folderPathValue);
 
       if (paths.length === 0) {
         return "폴더 없음";
       }
 
       if (paths.length > 1) {
-        return `폴더 ${paths.length}개 · ${paths[0]}`;
+        return `여러 폴더 ${paths.length}개 · 이미지 ${selectedImageFiles.length}장`;
       }
 
-      return paths[0];
+      return paths[0].replace(/\\/g, "/").split("/").filter(Boolean).pop() || paths[0];
+    }
+
+    function getFolderTitle(folderPathValue) {
+      const paths = uniqueFolderPaths(folderPathValue);
+      return paths.length > 0 ? paths.join("\n") : "폴더 없음";
     }
 
     async function loadFiles(files, folderPathValue = "") {
@@ -9204,15 +10894,22 @@
       }
 
       resetLoadedImages();
-      selectedImageFiles = files.filter((file) => imageTypes.includes(file.type));
+      selectedImageFiles = normalizeLoadedImageFiles(files.filter((file) => imageTypes.includes(file.type)));
       originalIndexByImageId.clear();
       selectedImageFiles.forEach((file, index) => {
         file.originalIndex = index;
         originalIndexByImageId.set(getImageId(file), index);
       });
+      currentFolderPaths = uniqueFolderPaths(folderPathValue);
       currentFolderLabel = getFolderLabel(folderPathValue);
+      currentFolderTitle = getFolderTitle(folderPathValue);
 
-      saveFolderPaths(folderPathValue);
+      saveFolderPaths(currentFolderPaths);
+      debugLog("folder", "로드된 폴더/이미지 요약", {
+        folderCount: currentFolderPaths.length,
+        folderPaths: currentFolderPaths,
+        imageCount: selectedImageFiles.length
+      });
       setLoadingState(true, `파일 목록 읽는 중 0 / ${selectedImageFiles.length}`, 0);
 
       try {
@@ -9224,6 +10921,7 @@
       }
 
       renderModelFilter();
+      renderFolderFilter();
       renderModelList();
       renderTagFilter();
       renderTagList();
@@ -9232,18 +10930,173 @@
       scheduleBackgroundPreload(250);
     }
 
-    async function chooseFolder() {
-      if (window.imageTool?.selectImageFolder) {
+    function mergeImageFiles(existingFiles, incomingFiles) {
+      const seenPaths = new Set(existingFiles.map((file) => getPathKey(file.path || file.webkitRelativePath || file.name)));
+      const mergedFiles = [...existingFiles];
+      let duplicateCount = 0;
+
+      incomingFiles.forEach((file) => {
+        const key = getPathKey(file.path || file.webkitRelativePath || file.name);
+
+        if (!key || seenPaths.has(key)) {
+          duplicateCount += 1;
+          return;
+        }
+
+        seenPaths.add(key);
+        mergedFiles.push(file);
+      });
+
+      return { files: mergedFiles, duplicateCount };
+    }
+
+    async function addFolderToCurrentList() {
+      if (!window.imageTool?.selectImageFolder) {
+        chooseFolder();
+        return;
+      }
+
+      debugLog("folder", "폴더 추가 버튼 클릭됨");
+
+      try {
         const result = await window.imageTool.selectImageFolder();
 
-        if (result) {
-          loadFiles(result.files, result.folderPaths || result.folderPath);
+        if (!result) {
+          setLoadingState(false);
+          return;
+        }
+
+        const incomingFolderPaths = uniqueFolderPaths(result.folderPaths || result.folderPath);
+        const existingFolderKeys = new Set(currentFolderPaths.map(getPathKey));
+        const newFolderPaths = incomingFolderPaths.filter((folderPath) => !existingFolderKeys.has(getPathKey(folderPath)));
+
+        debugLog("folder", "폴더 추가 선택 결과", {
+          selectedFolderCount: incomingFolderPaths.length,
+          folderPaths: incomingFolderPaths,
+          collectedImageCount: result.files?.length || 0
+        });
+
+        if (newFolderPaths.length === 0) {
+          countText.textContent = "이미 추가된 폴더입니다.";
+          setLoadingState(false);
+          return;
+        }
+
+        const incomingFiles = normalizeLoadedImageFiles((result.files || []).filter((file) => imageTypes.includes(file.type)));
+        const { files: mergedFiles, duplicateCount } = mergeImageFiles(selectedImageFiles, incomingFiles);
+        const nextFolderPaths = uniqueFolderPaths([...currentFolderPaths, ...newFolderPaths]);
+
+        debugLog("folder", "폴더 추가 병합 결과", {
+          folderCount: nextFolderPaths.length,
+          addedFolderCount: newFolderPaths.length,
+          beforeImageCount: selectedImageFiles.length,
+          incomingImageCount: incomingFiles.length,
+          duplicateCount,
+          afterImageCount: mergedFiles.length
+        });
+
+        await loadFiles(mergedFiles, nextFolderPaths);
+
+        if (duplicateCount > 0) {
+          countText.textContent = `폴더 ${nextFolderPaths.length}개 · 이미지 ${mergedFiles.length}장 · 중복 ${duplicateCount}장은 제외했습니다.`;
+        }
+      } catch (error) {
+        console.error("폴더 추가 중 오류가 발생했습니다.", error);
+        countText.textContent = "폴더를 추가하는 중 오류가 발생했습니다.";
+        setLoadingState(false);
+      }
+    }
+
+    async function chooseFolder() {
+      if (window.imageTool?.selectImageFolder) {
+        try {
+          const result = await window.imageTool.selectImageFolder();
+
+          if (result) {
+            const failedCount = result.failedFolderPaths?.length || 0;
+            await loadFiles(result.files, result.folderPaths || result.folderPath);
+
+            if (failedCount > 0) {
+              countText.textContent = `저장된 폴더 중 ${failedCount}개는 건너뛰었어요. 남은 폴더만 열었습니다.`;
+            }
+          } else {
+            setLoadingState(false);
+          }
+        } catch (error) {
+          console.error("폴더를 여는 중 오류가 발생했습니다.", error);
+          countText.textContent = "폴더를 여는 중 오류가 발생했습니다.";
+          setLoadingState(false);
         }
 
         return;
       }
 
       folderInput.click();
+    }
+
+    async function chooseMultipleFolders() {
+      if (!window.imageTool?.selectImageFolders) {
+        addFolderToCurrentList();
+        return;
+      }
+
+      debugLog("folder", "여러 폴더 버튼 클릭됨");
+
+      try {
+        const result = await window.imageTool.selectImageFolders();
+
+        if (result) {
+          const loadedFolderPaths = uniqueFolderPaths(result.folderPaths || result.folderPath);
+          const failedCount = result.failedFolderPaths?.length || 0;
+
+          debugLog("folder", "여러 폴더 선택 결과", {
+            selectedFolderCount: loadedFolderPaths.length,
+            folderPaths: loadedFolderPaths,
+            collectedImageCount: result.files?.length || 0,
+            failedFolderCount: failedCount
+          });
+
+          await loadFiles(result.files, loadedFolderPaths);
+
+          debugLog("folder", "여러 폴더 로드 완료", {
+            folderCount: currentFolderPaths.length,
+            imageCount: selectedImageFiles.length,
+            folderFilterOptionCount: getSourceFolderOptions().length
+          });
+
+          if (failedCount > 0) {
+            countText.textContent = `일부 폴더 ${failedCount}개는 읽지 못했어요. 읽은 폴더의 이미지만 표시합니다.`;
+          }
+        } else {
+          setLoadingState(false);
+        }
+      } catch (error) {
+        console.error("여러 폴더를 여는 중 오류가 발생했습니다.", error);
+        countText.textContent = "여러 폴더를 여는 중 오류가 발생했습니다.";
+        setLoadingState(false);
+      }
+    }
+
+    function updateFolderLoadProgress(progress) {
+      if (!progress) {
+        return;
+      }
+
+      const folderLabel = progress.folderName || progress.folderPath || "폴더";
+      const statusText = progress.phase === "failed"
+        ? `폴더를 읽지 못했어요: ${folderLabel}`
+        : `폴더 읽는 중 ${progress.index} / ${progress.total} · ${folderLabel} · 이미지 ${progress.fileCount || 0}장`;
+      const percent = progress.total > 0 ? Math.round((progress.index / progress.total) * 20) : 0;
+
+      debugLog("folder", "폴더 읽기 진행", {
+        index: progress.index,
+        total: progress.total,
+        folderPath: progress.folderPath,
+        fileCount: progress.fileCount,
+        phase: progress.phase
+      }, 500);
+      countText.textContent = statusText;
+      setLoadingState(true, statusText, percent);
     }
 
     async function loadLastFolder() {
@@ -9263,12 +11116,14 @@
         if (result) {
           loadFiles(result.files, result.folderPaths || result.folderPath);
         } else {
-          localStorage.removeItem(lastFolderKey);
+          clearSavedFolderKeys();
           renderInitialEmptyState();
+          setLoadingState(false);
         }
       } catch {
-        localStorage.removeItem(lastFolderKey);
+        clearSavedFolderKeys();
         renderInitialEmptyState();
+        setLoadingState(false);
         countText.textContent = "마지막 폴더를 다시 불러오지 못했어요. 폴더를 다시 선택해주세요.";
       }
     }
@@ -9313,47 +11168,55 @@
       chooseFolder();
     });
 
+    multiFolderButton.addEventListener("click", () => {
+      chooseMultipleFolders();
+    });
+
+    addFolderButton.addEventListener("click", () => {
+      addFolderToCurrentList();
+    });
+
     ["keydown", "pointerdown", "wheel", "input"].forEach((eventName) => {
       window.addEventListener(eventName, markUserActivity, { passive: true });
     });
 
     mainArea.addEventListener("scroll", () => {
       markUserActivity();
+      pendingScrollTop = mainArea.scrollTop;
+
+      if (scrollFrameId) {
+        return;
+      }
+
+      scrollFrameId = requestAnimationFrame(() => {
+        scrollFrameId = null;
+        handleGalleryScroll(pendingScrollTop);
+      });
+    }, { passive: true });
+
+    function handleGalleryScroll(scrollTop) {
       hideCardContextMenu();
       hideTagFilterMenu();
+      ensureGalleryRenderedForScroll(scrollTop);
       const distanceToBottom = gallerySpacer
         ? gallerySpacer.getBoundingClientRect().top - mainArea.getBoundingClientRect().bottom
         : mainArea.scrollHeight - mainArea.scrollTop - mainArea.clientHeight;
 
       if (distanceToBottom < 900) {
-        renderMoreGalleryItems();
+        scheduleGalleryRenderContinuation(1);
       }
 
+      debugLog("scroll", "스크롤 viewport range", {
+        centerIndex: getViewportCenterIndex(),
+        renderedCount: renderedGalleryCount,
+        visibleCount: visibleImageFiles.length,
+        thumbnailQueueLength: backgroundPreloadFiles.length - backgroundPreloadIndex,
+        metadataQueueLength: backgroundPreloadFiles.length - backgroundPreloadIndex
+      }, 1000);
       scheduleBackgroundPreloadReprioritize();
-    });
+    }
 
-    gallery.addEventListener("pointerdown", (event) => {
-      if (!ENABLE_DRAG_SELECT) {
-        return;
-      }
-
-      if (!canStartGalleryDragSelection(event)) {
-        return;
-      }
-
-      wasDragSelecting = false;
-      dragSelectionState = {
-        pointerId: event.pointerId,
-        pointerDown: true,
-        startX: event.clientX,
-        startY: event.clientY,
-        currentX: event.clientX,
-        currentY: event.clientY,
-        active: false,
-        additive: event.ctrlKey || event.metaKey,
-        baseSelection: event.ctrlKey || event.metaKey ? new Set(selectedImageIds) : new Set()
-      };
-    });
+    gallery.addEventListener("pointerdown", handleGalleryPointerDown);
 
     gallery.addEventListener("click", (event) => {
       if (suppressNextGalleryClick || wasDragSelecting) {
@@ -9379,76 +11242,41 @@
       clearGallerySelection();
     });
 
-    document.addEventListener("pointermove", (event) => {
-      if (!ENABLE_DRAG_SELECT) {
+    function handleGalleryDragStart(event) {
+      const card = event.target.closest(".image-card");
+
+      if (!card) {
         return;
       }
 
-      if (!dragSelectionState || dragSelectionState.pointerId !== event.pointerId) {
-        return;
-      }
-
-      dragSelectionState.currentX = event.clientX;
-      dragSelectionState.currentY = event.clientY;
-
-      const movedX = Math.abs(dragSelectionState.currentX - dragSelectionState.startX);
-      const movedY = Math.abs(dragSelectionState.currentY - dragSelectionState.startY);
-
-      if (!dragSelectionState.active && Math.max(movedX, movedY) >= DRAG_SELECT_THRESHOLD) {
-        clearPendingSingleClick();
-        dragSelectionState.active = true;
-        wasDragSelecting = true;
-        dragSelectionBox = document.createElement("div");
-        dragSelectionBox.className = "drag-selection-box";
-        document.body.appendChild(dragSelectionBox);
-        window.getSelection()?.removeAllRanges();
-
-        if (!dragSelectionState.additive) {
-          selectedImageIds.clear();
-        }
-      }
-
-      if (!dragSelectionState.active) {
+      if (shouldIgnoreNativeCardDrag(event.target)) {
+        event.preventDefault();
+        event.stopPropagation();
         return;
       }
 
       event.preventDefault();
-      window.getSelection()?.removeAllRanges();
-      updateDragSelectionBox();
-      updateDragSelectionTargets();
-    });
+      event.stopPropagation();
+      startNativeFileDrag(card.dataset.imageId || "", event);
+    }
 
-    document.addEventListener("pointerup", (event) => {
-      if (!ENABLE_DRAG_SELECT) {
-        return;
-      }
-
-      if (!dragSelectionState || dragSelectionState.pointerId !== event.pointerId) {
-        return;
-      }
-
-      finishDragSelection();
-    });
-
-    document.addEventListener("pointercancel", (event) => {
-      if (!ENABLE_DRAG_SELECT) {
-        return;
-      }
-
-      if (!dragSelectionState || dragSelectionState.pointerId !== event.pointerId) {
-        return;
-      }
-
-      finishDragSelection();
-    });
+    gallery.addEventListener("dragstart", handleGalleryDragStart);
 
     document.addEventListener("click", (event) => {
       if (event.target.closest("#cardContextMenu")) {
         return;
       }
 
+      if (event.target.closest("#tagFilter")) {
+        hideCardContextMenu();
+        manageMenu.open = false;
+        return;
+      }
+
       if (cardContextMenu.classList.contains("is-open")) {
         hideCardContextMenu();
+        hideTagFilterMenu();
+        manageMenu.open = false;
         return;
       }
 
@@ -9498,6 +11326,11 @@
     }
 
     function renderGallery(options = {}) {
+      if (renderContinuationFrameId) {
+        cancelAnimationFrame(renderContinuationFrameId);
+        renderContinuationFrameId = null;
+      }
+
       const shouldPreserveScroll = options.preserveScroll === true;
       const previousScrollTop = mainArea.scrollTop;
       const anchorImageId = options.anchorImageId || options.ensureImageId || "";
@@ -9509,6 +11342,12 @@
       const secondarySet = new Set(secondary);
       const rejectedSet = new Set(rejected);
       updateStats();
+
+      if (showOnlyRed && hideRed) {
+        hideRed = false;
+        updateHideRedButton();
+      }
+
       let filteredFiles = selectedImageFiles.filter(matchesQualityFilter);
 
       if (searchQuery.trim()) {
@@ -9516,25 +11355,26 @@
       }
 
       if (hideRed) {
-        filteredFiles = filteredFiles.filter((file) => !imageHasTagIgnoreCase(file, "red"));
+        filteredFiles = filteredFiles.filter((file) => !hasRedTag(file));
       }
 
-      if (selectedTags.size > 0) {
-        const selectedTagList = [...selectedTags];
-        filteredFiles = filteredFiles.filter((file) => {
-          const matcher = (tag) => imageHasTag(file, tag);
-          return tagFilterMode === "and"
-            ? selectedTagList.every(matcher)
-            : selectedTagList.some(matcher);
-        });
-      }
+      filteredFiles = filteredFiles.filter(matchesRedOnlyFilter);
+      filteredFiles = filteredFiles.filter(matchesTagFilter);
 
       if (selectedModel) {
         filteredFiles = filteredFiles.filter((file) => getFileModel(file) === selectedModel);
       }
 
+      if (selectedSourceFolder) {
+        filteredFiles = filteredFiles.filter(matchesSourceFolderFilter);
+      }
+
       if (selectedSizeFilter) {
         filteredFiles = filteredFiles.filter(fileMatchesSizeFilter);
+      }
+
+      if (selectedOrientationFilter) {
+        filteredFiles = filteredFiles.filter(matchesOrientationFilter);
       }
 
       filteredFiles = filteredFiles.filter(matchesSourceTypeFilter);
@@ -9551,6 +11391,7 @@
         ? filteredFiles.filter((file) => showOnlyRejected || !rejectedSet.has(getImageId(file)))
         : filteredFiles;
       visibleImageFiles = sortFiles(visibleImageFiles);
+      reconcileSelectionWithVisibleFiles();
 
       gallery.innerHTML = "";
       renderedGalleryCount = 0;
@@ -9647,8 +11488,9 @@
       const isRejected = rejected.includes(imageId);
       const sourceType = getSourceType(file);
 
-      card.className = "card";
+      card.className = "card image-card";
       card.dataset.imageId = imageId;
+      card.draggable = true;
       card.tabIndex = 0;
       card.setAttribute("role", "button");
       card.setAttribute("aria-label", `${file.name} 전체화면 보기`);
@@ -9672,8 +11514,7 @@
       image.decoding = "async";
       image.alt = file.name;
       image.dataset.imageId = imageId;
-      image.draggable = false;
-      image.addEventListener("dragstart", (event) => event.preventDefault());
+      image.draggable = true;
       if (thumbnailUrlCache.has(imageId)) {
         image.src = thumbnailUrlCache.get(imageId);
       } else if (thumbnailObserver) {
@@ -9693,6 +11534,14 @@
       card.addEventListener("click", (event) => {
         if (suppressNextGalleryClick) {
           suppressNextGalleryClick = false;
+          logDragSelectionDebug("click suppressed after drag", { imageId });
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+
+        if (dragSelectionState?.active || wasDragSelecting) {
+          logDragSelectionDebug("click suppressed after drag", { imageId });
           event.preventDefault();
           event.stopPropagation();
           return;
@@ -9704,8 +11553,12 @@
 
         if (event.shiftKey) {
           clearPendingSingleClick();
-          const startIndex = lastSelectedImageIndex ?? currentImageIndex ?? index;
-          addImageRangeToSelection(startIndex, index);
+          const hadAnchor = Boolean(selectionAnchorImageId);
+          const startIndex = getSelectionAnchorIndex(index);
+          addImageRangeToSelection(startIndex ?? index, index, { additive: event.ctrlKey || event.metaKey });
+          if (!hadAnchor) {
+            setSelectionAnchor(index);
+          }
           return;
         }
 
@@ -9826,6 +11679,159 @@
       );
     }
 
+    function logDragSelectionDebug(message, data = {}) {
+      if (!DEBUG_SELECTION && !DEBUG_DRAG_SELECT && !DEBUG_MODE) {
+        return;
+      }
+
+      console.debug("[drag-select]", message, data);
+    }
+
+    function isInteractiveElement(target) {
+      return Boolean(target?.closest?.(
+        "button, input, textarea, select, option, label, summary, details, [contenteditable='true'], " +
+        "#cardContextMenu, .tag-filter-menu, .context-menu, .viewer, .fullscreen-viewer, .compare-viewer, " +
+        ".mobile-share-modal, .tag-modal, .model-modal, .discord-modal, .new-tag-modal"
+      ));
+    }
+
+    function isTextSelectableElement(target) {
+      return Boolean(target?.closest?.(
+        ".info-metadata, .info-content, .info-field-value, .fullscreen-file-info, .fullscreen-prompt-summary, " +
+        ".prompt-text, pre, code, textarea, input, [contenteditable='true']"
+      ));
+    }
+
+    function addDragSelectionDocumentListeners() {
+      removeDragSelectionDocumentListeners();
+      dragSelectionMoveHandler = handleGalleryPointerMove;
+      dragSelectionUpHandler = handleGalleryPointerUp;
+      dragSelectionCancelHandler = handleGalleryPointerCancel;
+      document.addEventListener("pointermove", dragSelectionMoveHandler, { passive: false });
+      document.addEventListener("pointerup", dragSelectionUpHandler, { passive: false });
+      document.addEventListener("pointercancel", dragSelectionCancelHandler, { passive: false });
+    }
+
+    function removeDragSelectionDocumentListeners() {
+      if (dragSelectionMoveHandler) {
+        document.removeEventListener("pointermove", dragSelectionMoveHandler);
+        dragSelectionMoveHandler = null;
+      }
+
+      if (dragSelectionUpHandler) {
+        document.removeEventListener("pointerup", dragSelectionUpHandler);
+        dragSelectionUpHandler = null;
+      }
+
+      if (dragSelectionCancelHandler) {
+        document.removeEventListener("pointercancel", dragSelectionCancelHandler);
+        dragSelectionCancelHandler = null;
+      }
+    }
+
+    function handleGalleryPointerDown(event) {
+      if (!canStartGalleryDragSelection(event)) {
+        return;
+      }
+
+      startDragSelection(event);
+    }
+
+    function handleGalleryPointerMove(event) {
+      if (!dragSelectionState || dragSelectionState.pointerId !== event.pointerId) {
+        return;
+      }
+
+      updateDragSelection(event);
+    }
+
+    function handleGalleryPointerUp(event) {
+      if (!dragSelectionState || dragSelectionState.pointerId !== event.pointerId) {
+        return;
+      }
+
+      finishDragSelection();
+    }
+
+    function handleGalleryPointerCancel(event) {
+      if (!dragSelectionState || dragSelectionState.pointerId !== event.pointerId) {
+        return;
+      }
+
+      cancelDragSelection("pointer canceled");
+    }
+
+    function startDragSelection(event) {
+      if (dragSelectionState) {
+        cancelDragSelection("new drag candidate");
+      }
+
+      wasDragSelecting = false;
+      dragSelectionState = {
+        pointerId: event.pointerId,
+        pointerDown: true,
+        startX: event.clientX,
+        startY: event.clientY,
+        currentX: event.clientX,
+        currentY: event.clientY,
+        active: false,
+        additive: event.ctrlKey || event.metaKey,
+        baseSelection: event.ctrlKey || event.metaKey ? new Set(selectedImageIds) : new Set()
+      };
+      addDragSelectionDocumentListeners();
+      logDragSelectionDebug("drag candidate", {
+        additive: dragSelectionState.additive,
+        startX: event.clientX,
+        startY: event.clientY
+      });
+    }
+
+    function activateDragSelection() {
+      if (!dragSelectionState || dragSelectionState.active) {
+        return;
+      }
+
+      clearPendingSingleClick();
+      dragSelectionState.active = true;
+      wasDragSelecting = true;
+      dragSelectionBox = document.createElement("div");
+      dragSelectionBox.className = "drag-selection-box";
+      document.body.appendChild(dragSelectionBox);
+      window.getSelection()?.removeAllRanges();
+
+      if (!dragSelectionState.additive) {
+        selectedImageIds.clear();
+      }
+
+      logDragSelectionDebug("drag start", {
+        additive: dragSelectionState.additive,
+        selectedCount: selectedImageIds.size
+      });
+    }
+
+    function updateDragSelection(event) {
+      dragSelectionState.currentX = event.clientX;
+      dragSelectionState.currentY = event.clientY;
+
+      const distance = getDragSelectionDistance();
+
+      if (!dragSelectionState.active && distance < DRAG_SELECT_THRESHOLD) {
+        logDragSelectionDebug("threshold not reached", { distance });
+        return;
+      }
+
+      activateDragSelection();
+
+      if (!dragSelectionState.active) {
+        return;
+      }
+
+      event.preventDefault();
+      window.getSelection()?.removeAllRanges();
+      updateDragSelectionBox();
+      updateDragSelectionTargets();
+    }
+
     function logDblClickDebug(message, data = {}) {
       if (!DEBUG_DBLCLICK && !DEBUG_MODE) {
         return;
@@ -9875,7 +11881,12 @@
       event.preventDefault();
       event.stopPropagation();
       clearPendingSingleClick();
+      if (dragSelectionBox) {
+        dragSelectionBox.remove();
+        dragSelectionBox = null;
+      }
       dragSelectionState = null;
+      removeDragSelectionDocumentListeners();
       suppressNextGalleryClick = false;
       wasDragSelecting = false;
       logDblClickDebug("opening viewer", { ...debugBase, openingImageId: imageId });
@@ -9970,10 +11981,14 @@
 
       if (lastMatchedIndex !== -1) {
         currentImageIndex = lastMatchedIndex;
-        lastSelectedImageIndex = lastMatchedIndex;
+        setSelectionAnchor(lastMatchedIndex);
       }
 
       refreshSelectedCardStates();
+      logDragSelectionDebug("drag update", {
+        selectedCount: selectedImageIds.size,
+        lastMatchedIndex
+      });
     }
 
     function finishDragSelection() {
@@ -9982,6 +11997,7 @@
       }
 
       const wasActive = dragSelectionState.active;
+      const distance = getDragSelectionDistance();
 
       if (dragSelectionBox) {
         dragSelectionBox.remove();
@@ -9989,29 +12005,68 @@
       }
 
       dragSelectionState = null;
+      removeDragSelectionDocumentListeners();
 
       if (wasActive) {
         wasDragSelecting = true;
         suppressNextGalleryClick = true;
         refreshSelectedCardStates();
+        logDragSelectionDebug("drag finish", { selectedCount: selectedImageIds.size });
         setTimeout(() => {
           suppressNextGalleryClick = false;
           wasDragSelecting = false;
-        }, 0);
+        }, 80);
       } else {
         wasDragSelecting = false;
+        logDragSelectionDebug("threshold not reached", { distance });
       }
     }
 
+    function cancelDragSelection(reason = "canceled") {
+      if (dragSelectionBox) {
+        dragSelectionBox.remove();
+        dragSelectionBox = null;
+      }
+
+      dragSelectionState = null;
+      removeDragSelectionDocumentListeners();
+      wasDragSelecting = false;
+      logDragSelectionDebug("drag canceled reason", { reason });
+    }
+
     function canStartGalleryDragSelection(event) {
-      return ENABLE_DRAG_SELECT &&
-        event.button === 0 &&
-        !fullscreenViewer.classList.contains("is-open") &&
-        !compareViewer.classList.contains("is-open") &&
-        !document.body.classList.contains("settings-mode") &&
-        !isTextInputFocused() &&
-        !event.target.closest("button, input, textarea, select, [contenteditable='true'], #cardContextMenu, .viewer, .fullscreen-viewer, .compare-viewer, .mobile-share-modal, .tag-modal, .model-modal, .discord-modal, .info-metadata, .fullscreen-file-info, .fullscreen-prompt-summary") &&
-        Boolean(event.target.closest("#gallery"));
+      let ignoredReason = "";
+
+      if (!ENABLE_DRAG_SELECT) {
+        ignoredReason = "disabled";
+      } else if (event.button !== 0) {
+        ignoredReason = "not primary button";
+      } else if (fullscreenViewer.classList.contains("is-open")) {
+        ignoredReason = "fullscreen open";
+      } else if (compareViewer.classList.contains("is-open")) {
+        ignoredReason = "compare open";
+      } else if (document.body.classList.contains("settings-mode")) {
+        ignoredReason = "settings open";
+      } else if (isTextInputFocused()) {
+        ignoredReason = "text input focused";
+      } else if (!shouldStartBlockSelection(event.target)) {
+        ignoredReason = "not empty gallery space";
+      } else if (isInteractiveElement(event.target)) {
+        ignoredReason = "interactive target";
+      } else if (isTextSelectableElement(event.target)) {
+        ignoredReason = "text selectable target";
+      }
+
+      if (ignoredReason) {
+        logDragSelectionDebug("ignored target reason", {
+          reason: ignoredReason,
+          targetTagName: event.target?.tagName || "",
+          targetClassName: String(event.target?.className || "")
+        });
+        return false;
+      }
+
+      return true;
     }
 
     function runSingleCardClick(file, index) {
@@ -10021,9 +12076,14 @@
       selectedImageIds.clear();
       selectedImageIds.add(imageId);
       currentImageIndex = index;
-      lastSelectedImageIndex = index;
+      setSelectionAnchor(index);
       refreshSelectedCardStates();
       showCurrentImage();
+      logSelectionDebug("click select", {
+        imageId,
+        selectedCount: selectedImageIds.size,
+        anchorIndex: selectionAnchorIndex
+      });
 
       if (wasViewerOpen) {
         setViewerOpen(true, imageId);
@@ -10215,7 +12275,29 @@
     hideRedButton.addEventListener("click", () => {
       const anchor = getViewportAnchorCard();
       hideRed = !hideRed;
+      if (hideRed) {
+        showOnlyRed = false;
+        updateRedOnlyButton();
+      }
       updateHideRedButton();
+      renderGallery({
+        preserveScroll: true,
+        ensureImageId: anchor.imageId,
+        anchorImageId: anchor.imageId,
+        anchorTop: anchor.top
+      });
+    });
+
+    redOnlyButton.addEventListener("click", () => {
+      const anchor = getViewportAnchorCard();
+      showOnlyRed = !showOnlyRed;
+
+      if (showOnlyRed) {
+        hideRed = false;
+        updateHideRedButton();
+      }
+
+      updateRedOnlyButton();
       renderGallery({
         preserveScroll: true,
         ensureImageId: anchor.imageId,
@@ -10296,10 +12378,26 @@
 
     tagFilterButton.addEventListener("click", (event) => {
       event.stopPropagation();
-      tagFilterMenu.classList.toggle("is-open");
+      if (tagFilterMenu.classList.contains("is-open")) {
+        hideTagFilterMenu();
+      } else {
+        openTagFilterMenu();
+      }
+    });
+
+    tagFilterMenu.addEventListener("pointerdown", (event) => {
+      event.stopPropagation();
     });
 
     tagFilterMenu.addEventListener("click", (event) => {
+      event.stopPropagation();
+    });
+
+    tagFilterMenu.addEventListener("change", (event) => {
+      event.stopPropagation();
+    });
+
+    tagFilterMenu.addEventListener("input", (event) => {
       event.stopPropagation();
     });
 
@@ -10326,11 +12424,33 @@
       renderModelList();
     });
 
+    folderFilter.addEventListener("change", () => {
+      selectedSourceFolder = folderFilter.value;
+      folderFilter.title = selectedSourceFolder || "모든 폴더 이미지 표시";
+      debugLog("folder", "폴더 필터 변경", { selectedSourceFolder });
+      renderGallery();
+    });
+
     renderSizeFilterOptions();
 
     sizeFilter.addEventListener("change", () => {
       selectedSizeFilter = normalizeSizeFilterValue(sizeFilter.value);
       sizeFilter.value = selectedSizeFilter;
+      renderGallery();
+    });
+
+    orientationFilter.addEventListener("change", () => {
+      selectedOrientationFilter = orientationFilter.value;
+      pendingOrientationDimensionFiles.clear();
+      orientationDimensionScanRun += 1;
+
+      if (!selectedOrientationFilter) {
+        if (orientationDimensionScanTimer) {
+          clearTimeout(orientationDimensionScanTimer);
+          orientationDimensionScanTimer = null;
+        }
+      }
+
       renderGallery();
     });
 
@@ -10885,6 +13005,12 @@
     document.addEventListener("keydown", (event) => {
       const textInputFocused = isTextInputFocused();
 
+      if (event.key === "Escape" && dragSelectionState) {
+        event.preventDefault();
+        cancelDragSelection("escape");
+        return;
+      }
+
       if ((event.ctrlKey || event.metaKey) && (event.key === "`" || event.code === "Backquote") && !textInputFocused) {
         event.preventDefault();
         toggleDebugMode();
@@ -11079,8 +13205,13 @@
       }
 
       if (event.key === "Escape") {
+        if (tagFilterMenu.classList.contains("is-open")) {
+          event.preventDefault();
+          hideTagFilterMenu();
+          return;
+        }
+
         hideCardContextMenu();
-        hideTagFilterMenu();
         setViewerOpen(false);
         if (!isViewerPinned) {
           infoPanel.classList.remove("is-open");
@@ -11168,6 +13299,7 @@
     renderTagFilter();
     renderTagList();
     renderModelFilter();
+    renderFolderFilter();
     renderModelList();
     renderInitialEmptyState();
     applyThumbSize(thumbSize);
@@ -11178,10 +13310,17 @@
     updateViewerPinButton();
     updateHideRejectedButton();
     updateHideRedButton();
+    updateRedOnlyButton();
     updateUnreviewedHighlightButton();
     updateStatusBar();
     updateCompareShortcutGuide();
     loadAppVersionLabel();
+    window.imageTool?.onImageFolderLoadProgress?.(updateFolderLoadProgress);
+    window.imageTool?.onNativeFileDragError?.((message) => {
+      const text = message || "원본 파일 드래그를 시작하지 못했어요.";
+      logNativeDragDebug("native file drag error", { message: text });
+      countText.textContent = text;
+    });
     loadLastFolder();
   </script>
 </body>
