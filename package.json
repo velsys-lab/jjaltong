@@ -6,6 +6,8 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
+    "next": "npm run build:next && electron . --next-ui",
+    "build:next": "tsc -p next && node next/build.cjs",
     "dist": "electron-builder",
     "pack": "electron-builder --dir"
   },
@@ -34,7 +36,14 @@
     }
   },
   "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
     "electron": "^31.0.0",
-    "electron-builder": "^24.13.3"
+    "electron-builder": "^24.13.3",
+    "esbuild": "^0.27.0",
+    "lucide-react": "^0.577.0",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "typescript": "~5.9.3"
   }
 }

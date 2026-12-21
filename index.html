@@ -3505,6 +3505,8 @@
   </div>
 
   <script>
+    const nextUI = new URLSearchParams(location.search).get("ui") === "next";
+    const defaultTheme = nextUI ? "dark" : "light";
     const folderInput = document.querySelector("#folderInput");
     const appHeader = document.querySelector("header");
     const gallery = document.querySelector("#gallery");
@@ -4099,7 +4101,7 @@
     }
 
     function updateViewerBounds() {
-      const headerBottom = appHeader ? appHeader.getBoundingClientRect().bottom : 0;
+      const headerBottom = (nextUI && document.querySelector(".next-header") || appHeader).getBoundingClientRect().bottom;
       const footerHeight = statusBar ? statusBar.getBoundingClientRect().height : 34;
 
       document.documentElement.style.setProperty("--viewer-top", `${Math.max(0, headerBottom)}px`);
@@ -4447,10 +4449,16 @@
       let rejectedCount = 0;
       let redCount = 0;
       let taggedCount = 0;
+      let bestCount = 0;
+      let unreviewedCount = 0;
       const tags = getTags();
 
       selectedImageFiles.forEach((file) => {
         const imageId = getImageId(file);
+        if (nextUI) {
+          if (bestSet.has(imageId)) bestCount += 1;
+          if (isUnreviewedFile(file, favoriteSet, secondarySet, rejectedSet, bestSet)) unreviewedCount += 1;
+        }
         if (favoriteSet.has(imageId)) favoriteCount += 1;
         if (secondarySet.has(imageId)) secondaryCount += 1;
         if (rejectedSet.has(imageId)) rejectedCount += 1;
@@ -4467,6 +4475,13 @@
       currentFolderTitle = selectedSourceFolder || getFolderTitle(currentFolderPaths);
       statusFolder.textContent = currentFolderLabel;
       statusFolder.title = currentFolderTitle;
+      if (nextUI) {
+        window.dispatchEvent(new CustomEvent("library:status", { detail: {
+          total: selectedImageFiles.length, visible: visibleImageFiles.length, selected: selectedImageIds.size,
+          best: bestCount, favorite: favoriteCount, secondary: secondaryCount, rejected: rejectedCount,
+          unreviewed: unreviewedCount, red: redCount
+        }}));
+      }
     }
 
     function updateHideRedButton() {
@@ -8026,12 +8041,13 @@
       }
 
       metadataDetails.className = "info-metadata";
+      metadataDetails.open = nextUI && rawMode;
       metadataSummary.textContent = rawMode ? "원본 메타데이터 펼치기" : "메타데이터 펼치기";
       metadataText.textContent = rawMode ? metadata.rawMetadata : metadata.cleanMetadata;
       metadataDetails.appendChild(metadataSummary);
       metadataDetails.appendChild(metadataText);
       metadataDetails.addEventListener("toggle", () => {
-        viewer.classList.toggle("is-info-expanded", metadataDetails.open);
+        viewer.classList.toggle("is-info-expanded", !nextUI && metadataDetails.open);
         updateMobileShareModalPosition();
       });
 
@@ -8100,6 +8116,10 @@
 
       try {
         await navigator.clipboard.writeText(originalPath);
+        if (nextUI) {
+          countText.textContent = "원본 경로를 복사했어요.";
+          return;
+        }
         copyPathButton.textContent = "복사됨";
         setTimeout(() => {
           copyPathButton.textContent = "경로 복사";
@@ -9774,7 +9794,7 @@
       deleteModeSelect.value = localStorage.getItem(deleteModeKey) || "trash";
       hiddenSelectionMoveSelect.value = getHiddenSelectionMoveMode();
       compareSyncDefaultSelect.value = getCompareSyncDefaultMode();
-      applyTheme(localStorage.getItem(themeKey) || "light");
+      applyTheme(localStorage.getItem(themeKey) || defaultTheme);
       renderShortcutSettings();
       renderShortcutGuide();
       renderFolderManagementLists();
@@ -9782,6 +9802,11 @@
       refreshMobileShareStatus();
       document.body.classList.add("settings-mode");
       updateSettingsButtonState();
+      if (nextUI) {
+        settingsView.scrollTop = 0;
+        backToGalleryButton.focus({ preventScroll: true });
+        return;
+      }
       requestAnimationFrame(() => {
         discordWebhookInput.focus();
       });
@@ -10798,7 +10823,7 @@
     }
 
     function getEstimatedCardHeight() {
-      return thumbSize + 58 + 16;
+      return nextUI ? thumbSize + 48 : thumbSize + 58 + 16;
     }
 
     function updateGallerySpacer() {
@@ -11306,6 +11331,10 @@
         return;
       }
 
+      if (nextUI) {
+        countText.textContent = "Next 미리보기에서는 원본을 휴지통에 보낼 수 없어요.";
+        return;
+      }
       if (!window.imageTool?.trashFiles) {
         countText.textContent = "파일 휴지통 보내기는 앱에서만 사용할 수 있어요.";
         return;
@@ -11648,7 +11677,7 @@
     function updateTagFilterButton() {
       const tags = [...selectedTags];
       tagFilterButton.textContent = tags.length === 0
-        ? "태그 설정"
+        ? (nextUI ? "태그 필터" : "태그 설정")
         : tags.length === 1
         ? `#${tags[0]}`
         : `태그 ${tags.length}개 · ${tagFilterMode.toUpperCase()}`;
@@ -13260,6 +13289,10 @@
         return;
       }
 
+      if (nextUI) {
+        countText.textContent = "Next 미리보기에서는 원본을 휴지통에 보낼 수 없어요.";
+        return;
+      }
       if (!window.imageTool?.trashFiles) {
         countText.textContent = "파일 휴지통 보내기는 앱에서만 사용할 수 있어요.";
         return;
@@ -14182,10 +14215,14 @@
     window.addEventListener("resize", () => {
       hideCardContextMenu();
       hideTagFilterMenu();
+      updateGalleryLayout();
+    });
+
+    function updateGalleryLayout() {
       updateViewerBounds();
       updateGallerySpacer();
       updateMobileShareModalPosition();
-    });
+    }
 
     window.addEventListener("beforeunload", () => {
       flushClassificationSave();
@@ -14363,6 +14400,7 @@
         : filteredFiles;
       visibleImageFiles = sortFiles(visibleImageFiles);
       reconcileSelectionWithVisibleFiles();
+      if (nextUI && visibleImageFiles.length === 0) updateStatusBar();
       if (DEBUG_SEARCH_PERFORMANCE) {
         recordSearchPerformance("applyFilterMs", performance.now() - filterStartedAt);
       }
@@ -16394,7 +16432,7 @@
     shareExpireSelect.value = localStorage.getItem(shareExpireKey) || "1";
     mobileAutoStartSelect.value = getMobileAutoStartEnabled() ? "on" : "off";
     applyThumbSize(thumbSize);
-    applyTheme(localStorage.getItem(themeKey) || "light");
+    applyTheme(localStorage.getItem(themeKey) || defaultTheme);
     renderDebugPanel();
     updateViewerBounds();
     updateSettingsButtonState();
@@ -16434,7 +16472,28 @@
     setInterval(() => {
       updateScanStatusUI();
     }, 1000);
-    loadLastFolder();
+    if (nextUI) {
+      document.title = "짤통 Next";
+      const script = document.createElement("script");
+      script.src = "next/out/workspace.js";
+      script.onload = () => {
+        const nextHeader = document.querySelector(".next-header");
+        if (!nextHeader) {
+          countText.textContent = "Next 화면을 시작하지 못했습니다. 앱을 다시 열어주세요.";
+          return;
+        }
+        const observer = new ResizeObserver(updateGalleryLayout);
+        observer.observe(nextHeader);
+        observer.observe(mainArea);
+        updateViewerBounds();
+        updateStatusBar();
+        loadLastFolder();
+      };
+      script.onerror = () => { countText.textContent = "Next 화면을 빌드한 후 다시 열어주세요."; };
+      document.body.append(script);
+    } else {
+      loadLastFolder();
+    }
   </script>
 </body>
 </html>

@@ -9,6 +9,7 @@ const path = require("path");
 
 const fixedUserDataPath = path.join(app.getPath("appData"), "jjaltong");
 app.setPath("userData", fixedUserDataPath);
+const previewNext = !app.isPackaged && process.argv.includes("--next-ui");
 const fixedChromiumCachePath = path.join(fixedUserDataPath, "chromium-cache");
 app.commandLine.appendSwitch("disk-cache-dir", fixedChromiumCachePath);
 app.commandLine.appendSwitch("disable-gpu-shader-disk-cache");
@@ -2362,15 +2363,17 @@ function createWindow() {
     height: 900,
     minWidth: 980,
     minHeight: 680,
-    title: "짤통",
+    title: previewNext ? "짤통 Next" : "짤통",
+    autoHideMenuBar: previewNext,
     webPreferences: {
+      ...(previewNext && { partition: "persist:jjaltong-next" }),
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
       nodeIntegration: false
     }
   });
 
-  mainWindow.loadFile("index.html");
+  mainWindow.loadFile("index.html", previewNext ? { query: { ui: "next" } } : {});
   mainWindow.on("closed", () => {
     mainWindow = null;
   });
@@ -2756,6 +2759,9 @@ app.whenReady().then(async () => {
   });
 
   ipcMain.handle("trash-files", async (_event, filePaths) => {
+    if (previewNext) {
+      return { deleted: 0, error: "Next 미리보기에서는 원본을 휴지통에 보낼 수 없어요." };
+    }
     if (!Array.isArray(filePaths) || filePaths.length === 0) {
       return { deleted: 0 };
     }
