@@ -1,4 +1,4 @@
-const { app, BrowserWindow, clipboard, dialog, ipcMain, nativeImage, shell } = require("electron");
+﻿const { app, BrowserWindow, clipboard, dialog, ipcMain, nativeImage, shell } = require("electron");
 const crypto = require("crypto");
 const https = require("https");
 const http = require("http");
@@ -9,10 +9,25 @@ const path = require("path");
 
 const fixedUserDataPath = path.join(app.getPath("appData"), "jjaltong");
 app.setPath("userData", fixedUserDataPath);
+const fixedChromiumCachePath = path.join(fixedUserDataPath, "chromium-cache");
+app.commandLine.appendSwitch("disk-cache-dir", fixedChromiumCachePath);
+app.commandLine.appendSwitch("disable-gpu-shader-disk-cache");
 
 const imageExtensions = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
+const thumbnailCacheVersion = 1;
+const scanCacheIndexVersion = 1;
+const dimensionCacheVersion = 1;
+const metadataParserVersion = 5;
+const promptSearchVersion = 4;
+const defaultThumbnailSize = 420;
+const defaultThumbnailQuality = "balanced";
+const DEBUG_THUMBNAIL_CACHE = false;
 let metadataCache = {};
 let metadataSaveTimer = null;
+let thumbnailCacheManifest = { version: thumbnailCacheVersion, items: {} };
+let thumbnailManifestSaveTimer = null;
+let scanCacheIndex = { version: scanCacheIndexVersion, items: {} };
+let scanCacheIndexSaveTimer = null;
 let mobileShareServer = null;
 let mobileSharePort = null;
 let latestMobileShareToken = null;
@@ -23,13 +38,59 @@ let mobileShareCleanupTimer = null;
 let mainWindow = null;
 let mobileApiRequestId = 0;
 const mobileApiRequests = new Map();
+const gotTheSingleInstanceLock = app.requestSingleInstanceLock();
+
+if (!gotTheSingleInstanceLock) {
+  app.quit();
+}
+
+function focusMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    return false;
+  }
+
+  if (mainWindow.isMinimized()) {
+    mainWindow.restore();
+  }
+
+  if (!mainWindow.isVisible()) {
+    mainWindow.show();
+  }
+
+  mainWindow.focus();
+  return true;
+}
+
+if (gotTheSingleInstanceLock) {
+  app.on("second-instance", () => {
+    focusMainWindow();
+  });
+}
 
 function getCachePath() {
   return path.join(app.getPath("userData"), "cache", "metadata.json");
 }
 
 function getThumbnailDir() {
+  return path.join(app.getPath("userData"), "thumbnail-cache");
+}
+
+function getLegacyThumbnailDir() {
   return path.join(app.getPath("userData"), "cache", "thumbnails");
+}
+
+function getThumbnailManifestPath() {
+  return path.join(getThumbnailDir(), "index.json");
+}
+
+function getScanCacheIndexPath() {
+  return path.join(app.getPath("userData"), "scan-cache-index.json");
+}
+
+function logThumbnailCacheDebug(message, data = {}) {
+  if (DEBUG_THUMBNAIL_CACHE) {
+    console.debug("[thumbnail-cache]", message, data);
+  }
 }
 
 function getMobilePreviewDir() {
@@ -40,9 +101,108 @@ function getFileCacheKey(file) {
   return `${file.path}|${file.size}|${file.lastModified}`;
 }
 
+function getScanFileDescriptor(file) {
+  const filePath = String(file?.path || "");
+  const fileSize = Number(file?.size || 0);
+  const modifiedTime = Number(file?.lastModified || file?.modifiedTime || 0);
+
+  return {
+    filePath,
+    normalizedPath: normalizePathForCache(filePath),
+    fileSize,
+    modifiedTime
+  };
+}
+
+function getScanCacheKey(file) {
+  const descriptor = getScanFileDescriptor(file);
+  return crypto.createHash("sha1").update(JSON.stringify({
+    filePath: descriptor.normalizedPath,
+    fileSize: descriptor.fileSize,
+    modifiedTime: descriptor.modifiedTime,
+    version: scanCacheIndexVersion
+  })).digest("hex");
+}
+
+function normalizePathForCache(filePath) {
+  const resolvedPath = path.resolve(String(filePath || ""));
+  const normalizedPath = resolvedPath.replace(/[\\/]+/g, "/");
+  return process.platform === "win32" ? normalizedPath.toLowerCase() : normalizedPath;
+}
+
+function getThumbnailCacheOptions(file = {}) {
+  const requestedSize = Number(file.thumbnailSize || defaultThumbnailSize);
+  const thumbnailSize = Math.max(120, Math.min(960, Number.isFinite(requestedSize) ? requestedSize : defaultThumbnailSize));
+  const thumbnailQuality = String(file.thumbnailQuality || defaultThumbnailQuality);
+
+  return {
+    thumbnailSize,
+    thumbnailQuality,
+    version: thumbnailCacheVersion
+  };
+}
+
+function getThumbnailCacheDescriptor(file) {
+  const filePath = String(file?.path || "");
+  const fileSize = Number(file?.size || 0);
+  const modifiedTime = Number(file?.lastModified || file?.modifiedTime || 0);
+  const options = getThumbnailCacheOptions(file);
+
+  return {
+    filePath,
+    normalizedPath: normalizePathForCache(filePath),
+    fileSize,
+    modifiedTime,
+    thumbnailSize: options.thumbnailSize,
+    thumbnailQuality: options.thumbnailQuality,
+    version: options.version
+  };
+}
+
+function getThumbnailCacheKey(file) {
+  const descriptor = getThumbnailCacheDescriptor(file);
+  return crypto.createHash("sha1").update(JSON.stringify({
+    filePath: descriptor.normalizedPath,
+    fileSize: descriptor.fileSize,
+    modifiedTime: descriptor.modifiedTime,
+    thumbnailSize: descriptor.thumbnailSize,
+    thumbnailQuality: descriptor.thumbnailQuality,
+    version: descriptor.version
+  })).digest("hex");
+}
+
 function getThumbnailPath(file) {
-  const key = crypto.createHash("sha1").update(getFileCacheKey(file)).digest("hex");
+  const key = getThumbnailCacheKey(file);
   return path.join(getThumbnailDir(), `${key}.png`);
+}
+
+function getLegacyThumbnailPath(file) {
+  const key = crypto.createHash("sha1").update(getFileCacheKey(file)).digest("hex");
+  return path.join(getLegacyThumbnailDir(), `${key}.png`);
+}
+
+function promoteLegacyThumbnail(file, thumbnailPath) {
+  const options = getThumbnailCacheOptions(file);
+
+  if (options.thumbnailSize !== defaultThumbnailSize || options.thumbnailQuality !== defaultThumbnailQuality) {
+    return false;
+  }
+
+  const legacyThumbnailPath = getLegacyThumbnailPath(file);
+
+  if (!fss.existsSync(legacyThumbnailPath)) {
+    return false;
+  }
+
+  fss.mkdirSync(getThumbnailDir(), { recursive: true });
+  fss.copyFileSync(legacyThumbnailPath, thumbnailPath);
+  setThumbnailManifestEntry(file, thumbnailPath);
+  logThumbnailCacheDebug("legacy thumbnail promoted", {
+    path: file.path,
+    legacyThumbnailPath,
+    thumbnailPath
+  });
+  return true;
 }
 
 function getMobilePreviewPath(file, previewSize = 1600) {
@@ -462,7 +622,7 @@ function buildMobileSharePage(token, session) {
       background: #3168d8;
     }
     .class-actions {
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
       padding-top: 4px;
     }
     .class-actions button,
@@ -545,7 +705,7 @@ function buildMobileSharePage(token, session) {
       gap: 7px;
     }
     .viewer-class-actions {
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
     }
     .viewer-nav-actions {
       grid-template-columns: repeat(4, 1fr);
@@ -597,6 +757,7 @@ function buildMobileSharePage(token, session) {
         <button class="favorite-button" type="button" data-class-action="favorite">1군</button>
         <button class="secondary-button" type="button" data-class-action="secondary">2군</button>
         <button class="reject-button" type="button" data-class-action="reject">버림</button>
+        <button class="reject-button" type="button" data-class-action="red">Red</button>
       </div>
       <div class="viewer-nav-actions">
         <button type="button" data-nav="prev">이전</button>
@@ -785,7 +946,7 @@ function buildMobileSharePage(token, session) {
         image.loading = "lazy";
         image.addEventListener("click", function () { openMobileViewerByImageId(file.imageId); });
         badge.className = "badge " + statusClass(file);
-        badge.textContent = file.statusLabel || "미선별";
+        badge.textContent = (file.statusLabel || "미선별") + (file.red ? " · Red" : "");
         name.className = "name";
         name.textContent = file.name;
         classActions.className = "actions class-actions";
@@ -793,7 +954,8 @@ function buildMobileSharePage(token, session) {
           ["best", "베스트", "best-button"],
           ["favorite", "1군", "favorite-button"],
           ["secondary", "2군", "secondary-button"],
-          ["reject", "버림", "reject-button"]
+          ["reject", "버림", "reject-button"],
+          ["red", "Red", "reject-button"]
         ].forEach(function (item) {
           const button = document.createElement("button");
           button.type = "button";
@@ -860,7 +1022,7 @@ function buildMobileSharePage(token, session) {
       });
       viewerImage.src = nextSrc;
       viewerImage.alt = file.name;
-      viewerCount.textContent = (mobileViewerIndex + 1) + " / " + state.files.length + " · " + (file.statusLabel || "미선별");
+      viewerCount.textContent = (mobileViewerIndex + 1) + " / " + state.files.length + " · " + (file.statusLabel || "미선별") + (file.red ? " · Red" : "");
       viewerName.textContent = file.name;
       preloadMobileImagesAround(mobileViewerIndex);
     }
@@ -1015,7 +1177,7 @@ function buildMobileSharePage(token, session) {
       return fallbackId;
     }
 
-    function updateMobileFileStatus(imageId, status, statusLabel) {
+    function updateMobileFileStatus(imageId, status, statusLabel, red) {
       const file = getMobileImageById(imageId);
 
       if (!file) {
@@ -1024,6 +1186,9 @@ function buildMobileSharePage(token, session) {
 
       file.status = status || file.status;
       file.statusLabel = statusLabel || file.statusLabel;
+      if (typeof red === "boolean") {
+        file.red = red;
+      }
       renderGrid();
       renderViewer();
     }
@@ -1034,23 +1199,30 @@ function buildMobileSharePage(token, session) {
       const beforeImageId = file.imageId;
       const beforeIndex = getMobileCurrentIndex();
       const optimisticStatus = action === "reject" ? "rejected" : action;
-      const optimisticLabel = action === "best"
+      const optimisticLabel = action === "red"
+        ? file.statusLabel
+        : action === "best"
         ? "베스트"
         : action === "favorite"
         ? "1군"
         : action === "secondary"
         ? "2군"
         : "버림";
-      const nextImageId = chooseNextImageAfterAction(beforeImageId, beforeIndex);
+      const nextImageId = action === "red" ? "" : chooseNextImageAfterAction(beforeImageId, beforeIndex);
       busy = true;
-      updateMobileFileStatus(beforeImageId, optimisticStatus, optimisticLabel);
+      updateMobileFileStatus(
+        beforeImageId,
+        action === "red" ? file.status : optimisticStatus,
+        optimisticLabel,
+        action === "red" ? !file.red : file.red
+      );
       if (nextImageId && nextImageId !== beforeImageId) {
         openMobileViewerByImageId(nextImageId);
       }
       try {
         const result = await requestApi("classify", { imageId: file.imageId, action: action });
         if (result?.status) {
-          updateMobileFileStatus(beforeImageId, result.status, result.statusLabel);
+          updateMobileFileStatus(beforeImageId, result.status, result.statusLabel, result.red);
         }
       } catch (error) {
         showToast(error.message || "분류에 실패했어요.");
@@ -1059,7 +1231,6 @@ function buildMobileSharePage(token, session) {
         busy = false;
       }
     }
-
     async function undo() {
       if (busy) return;
       busy = true;
@@ -1067,7 +1238,7 @@ function buildMobileSharePage(token, session) {
         const result = await requestApi("undo", {});
         if (result?.restoredImageId) {
           if (result.status) {
-            updateMobileFileStatus(result.restoredImageId, result.status, result.statusLabel);
+            updateMobileFileStatus(result.restoredImageId, result.status, result.statusLabel, result.red);
           }
           openMobileViewerByImageId(result.restoredImageId);
         }
@@ -1516,6 +1687,10 @@ async function ensureCacheDir() {
   await fs.mkdir(path.dirname(getCachePath()), { recursive: true });
 }
 
+async function ensureThumbnailCacheDir() {
+  await fs.mkdir(getThumbnailDir(), { recursive: true });
+}
+
 async function loadMetadataCache() {
   try {
     const text = await fs.readFile(getCachePath(), "utf8");
@@ -1540,6 +1715,437 @@ function scheduleMetadataCacheSave() {
   }, 500);
 }
 
+async function loadScanCacheIndex() {
+  try {
+    const text = await fs.readFile(getScanCacheIndexPath(), "utf8");
+    const parsed = JSON.parse(text);
+    scanCacheIndex = {
+      version: scanCacheIndexVersion,
+      items: parsed && typeof parsed.items === "object" && parsed.items ? parsed.items : {}
+    };
+  } catch {
+    scanCacheIndex = { version: scanCacheIndexVersion, items: {} };
+  }
+
+  migrateMetadataCacheToScanIndex();
+}
+
+async function saveScanCacheIndex() {
+  await fs.mkdir(path.dirname(getScanCacheIndexPath()), { recursive: true });
+  await fs.writeFile(getScanCacheIndexPath(), JSON.stringify(scanCacheIndex), "utf8");
+}
+
+function scheduleScanCacheIndexSave() {
+  if (scanCacheIndexSaveTimer) {
+    clearTimeout(scanCacheIndexSaveTimer);
+  }
+
+  scanCacheIndexSaveTimer = setTimeout(() => {
+    saveScanCacheIndex().catch(() => {});
+  }, 1500);
+}
+
+function flushScanCacheIndexSync() {
+  if (scanCacheIndexSaveTimer) {
+    clearTimeout(scanCacheIndexSaveTimer);
+    scanCacheIndexSaveTimer = null;
+  }
+
+  try {
+    fss.mkdirSync(path.dirname(getScanCacheIndexPath()), { recursive: true });
+    fss.writeFileSync(getScanCacheIndexPath(), JSON.stringify(scanCacheIndex), "utf8");
+  } catch {
+    // Best-effort shutdown flush. The next scan can repair the index.
+  }
+}
+
+function parseLegacyMetadataCacheKey(cacheKey) {
+  const parts = String(cacheKey || "").split("|");
+  if (parts.length < 3) {
+    return null;
+  }
+
+  const lastModified = Number(parts.pop());
+  const fileSize = Number(parts.pop());
+  const filePath = parts.join("|");
+
+  if (!filePath || !Number.isFinite(fileSize) || !Number.isFinite(lastModified)) {
+    return null;
+  }
+
+  return { path: filePath, size: fileSize, lastModified };
+}
+
+function parseImageSizeText(value) {
+  const match = String(value || "").match(/(\d+)\s*[x×]\s*(\d+)/i);
+
+  if (!match) {
+    return null;
+  }
+
+  const width = Number(match[1]);
+  const height = Number(match[2]);
+
+  return width > 0 && height > 0 ? { width, height } : null;
+}
+
+function metadataIndexLooksUsable(metadata) {
+  const promptData = metadata?.promptDisplayData || {};
+  const finalPrompt = String(promptData.finalPrompt || "").trim();
+  const negativePrompt = String(promptData.negativePrompt || "").trim();
+  const hasNumericOnlyFinalPrompt = Boolean(finalPrompt) && /^[\d\s,.-]+$/.test(finalPrompt);
+  const hasLoraInNegativePrompt = /<lora:|(?:^|\s)lora\s*[:=]/i.test(negativePrompt);
+
+  return Boolean(
+    metadata &&
+    !hasNumericOnlyFinalPrompt &&
+    !hasLoraInNegativePrompt &&
+    metadata.metadataCacheVersion === metadataParserVersion &&
+    metadata.promptSearchVersion === promptSearchVersion &&
+    metadata.promptDisplayData &&
+    Object.prototype.hasOwnProperty.call(metadata.promptDisplayData, "negativePrompt") &&
+    Object.prototype.hasOwnProperty.call(metadata.promptDisplayData, "loras") &&
+    metadata.modelName &&
+    metadata.imageSize
+  );
+}
+
+function getOrCreateScanCacheItem(file) {
+  const descriptor = getScanFileDescriptor(file);
+  const cacheKey = getScanCacheKey(file);
+  const existing = scanCacheIndex.items[cacheKey] || {};
+
+  scanCacheIndex.items[cacheKey] = {
+    ...existing,
+    filePath: descriptor.normalizedPath,
+    originalFilePath: descriptor.filePath,
+    fileSize: descriptor.fileSize,
+    modifiedTime: descriptor.modifiedTime,
+    cacheKey,
+    updatedAt: Date.now()
+  };
+
+  return scanCacheIndex.items[cacheKey];
+}
+
+function buildScanMetadataEntry(metadata) {
+  const promptData = metadata?.promptDisplayData || {};
+
+  return {
+    version: metadataParserVersion,
+    promptSearchVersion,
+    parsedAt: Date.now(),
+    modelName: metadata?.modelName || "",
+    imageSize: metadata?.imageSize || "",
+    finalPrompt: promptData.finalPrompt || "",
+    rawWildcardPrompt: promptData.rawWildcardPrompt || "",
+    partialWildcardPrompt: promptData.partialWildcardPrompt || "",
+    negativePrompt: promptData.negativePrompt || "",
+    loras: Array.isArray(promptData.loras) ? promptData.loras : [],
+    promptSearchText: metadata?.promptSearchText || "",
+    value: metadata
+  };
+}
+
+function setScanCacheMetadataEntry(file, metadata) {
+  if (!file?.path || !metadataIndexLooksUsable(metadata)) {
+    return false;
+  }
+
+  const item = getOrCreateScanCacheItem(file);
+  item.metadata = buildScanMetadataEntry(metadata);
+
+  const dimensions = parseImageSizeText(metadata.imageSize);
+  if (dimensions) {
+    item.dimensions = {
+      version: dimensionCacheVersion,
+      width: dimensions.width,
+      height: dimensions.height,
+      source: "metadata-cache",
+      updatedAt: Date.now()
+    };
+  }
+
+  scheduleScanCacheIndexSave();
+  return true;
+}
+
+function setScanCacheDimensionEntry(file, dimensions, source = "unknown") {
+  const width = Number(dimensions?.width || 0);
+  const height = Number(dimensions?.height || 0);
+
+  if (!file?.path || !width || !height) {
+    return false;
+  }
+
+  const item = getOrCreateScanCacheItem(file);
+  item.dimensions = {
+    version: dimensionCacheVersion,
+    width,
+    height,
+    source,
+    updatedAt: Date.now()
+  };
+
+  scheduleScanCacheIndexSave();
+  return true;
+}
+
+function getScanCacheIndexStatus(file, itemByPath = null) {
+  if (!file?.path) {
+    return {
+      path: "",
+      size: 0,
+      lastModified: 0,
+      cacheKey: "",
+      dimensions: { ok: false, status: "missing", reason: "missing file path" },
+      metadata: { ok: false, status: "missing", reason: "missing file path" }
+    };
+  }
+
+  const descriptor = getScanFileDescriptor(file);
+  const cacheKey = getScanCacheKey(file);
+  const item = scanCacheIndex.items?.[cacheKey] || null;
+  const staleItem = !item
+    ? itemByPath
+      ? itemByPath.get(descriptor.normalizedPath)
+      : Object.values(scanCacheIndex.items || {}).find((candidate) => candidate?.filePath === descriptor.normalizedPath)
+    : null;
+  const base = {
+    path: descriptor.filePath,
+    size: descriptor.fileSize,
+    lastModified: descriptor.modifiedTime,
+    cacheKey
+  };
+
+  if (!item) {
+    const status = staleItem ? "stale" : "missing";
+    const reason = staleItem ? "file changed" : "index entry missing";
+    return {
+      ...base,
+      dimensions: { ok: false, status, reason },
+      metadata: { ok: false, status, reason }
+    };
+  }
+
+  const dimensions = item.dimensions || null;
+  const metadata = item.metadata || null;
+  const dimensionsOk = Boolean(
+    dimensions &&
+    dimensions.version === dimensionCacheVersion &&
+    Number(dimensions.width) > 0 &&
+    Number(dimensions.height) > 0
+  );
+  const metadataOk = Boolean(
+    metadata &&
+    metadata.version === metadataParserVersion &&
+    metadata.promptSearchVersion === promptSearchVersion &&
+    metadataIndexLooksUsable(metadata.value)
+  );
+
+  return {
+    ...base,
+    dimensions: dimensionsOk
+      ? {
+        ok: true,
+        status: "valid",
+        reason: "scan index dimension cache",
+        width: Number(dimensions.width),
+        height: Number(dimensions.height),
+        source: dimensions.source || "scan-cache-index"
+      }
+      : { ok: false, status: dimensions ? "broken" : "missing", reason: dimensions ? "invalid dimension index" : "dimension index missing" },
+    metadata: metadataOk
+      ? {
+        ok: true,
+        status: "valid",
+        reason: "scan index metadata cache",
+        value: metadata.value,
+        modelName: metadata.modelName || metadata.value?.modelName || "",
+        imageSize: metadata.imageSize || metadata.value?.imageSize || "",
+        finalPrompt: metadata.finalPrompt || "",
+        rawWildcardPrompt: metadata.rawWildcardPrompt || "",
+        negativePrompt: metadata.negativePrompt || "",
+        loras: metadata.loras || []
+      }
+      : { ok: false, status: metadata ? "broken" : "missing", reason: metadata ? "invalid metadata index" : "metadata index missing" }
+  };
+}
+
+function migrateMetadataCacheToScanIndex() {
+  let changed = false;
+
+  Object.entries(metadataCache || {}).forEach(([cacheKey, metadata]) => {
+    if (!metadataIndexLooksUsable(metadata)) {
+      return;
+    }
+
+    const file = parseLegacyMetadataCacheKey(cacheKey);
+    if (!file) {
+      return;
+    }
+
+    const scanKey = getScanCacheKey(file);
+    if (scanCacheIndex.items?.[scanKey]?.metadata) {
+      return;
+    }
+
+    setScanCacheMetadataEntry(file, metadata);
+    changed = true;
+  });
+
+  if (changed) {
+    scheduleScanCacheIndexSave();
+  }
+}
+
+async function loadThumbnailManifest() {
+  try {
+    const text = await fs.readFile(getThumbnailManifestPath(), "utf8");
+    const parsed = JSON.parse(text);
+    thumbnailCacheManifest = {
+      version: thumbnailCacheVersion,
+      items: parsed && typeof parsed.items === "object" && parsed.items ? parsed.items : {}
+    };
+    logThumbnailCacheDebug("manifest loaded", {
+      cacheDir: getThumbnailDir(),
+      count: Object.keys(thumbnailCacheManifest.items).length
+    });
+  } catch {
+    thumbnailCacheManifest = { version: thumbnailCacheVersion, items: {} };
+    logThumbnailCacheDebug("manifest missing or broken", { cacheDir: getThumbnailDir() });
+  }
+}
+
+async function saveThumbnailManifest() {
+  await ensureThumbnailCacheDir();
+  await fs.writeFile(getThumbnailManifestPath(), JSON.stringify(thumbnailCacheManifest), "utf8");
+  logThumbnailCacheDebug("manifest saved", { count: Object.keys(thumbnailCacheManifest.items).length });
+}
+
+function scheduleThumbnailManifestSave() {
+  if (thumbnailManifestSaveTimer) {
+    clearTimeout(thumbnailManifestSaveTimer);
+  }
+
+  thumbnailManifestSaveTimer = setTimeout(() => {
+    saveThumbnailManifest().catch(() => {});
+  }, 1500);
+}
+
+function flushThumbnailManifestSync() {
+  if (thumbnailManifestSaveTimer) {
+    clearTimeout(thumbnailManifestSaveTimer);
+    thumbnailManifestSaveTimer = null;
+  }
+
+  try {
+    fss.mkdirSync(getThumbnailDir(), { recursive: true });
+    fss.writeFileSync(getThumbnailManifestPath(), JSON.stringify(thumbnailCacheManifest), "utf8");
+  } catch {
+    // Best-effort shutdown flush. The next thumbnail generation can repair the manifest.
+  }
+}
+
+function findThumbnailManifestItemByPath(descriptor) {
+  return Object.entries(thumbnailCacheManifest.items || {}).find(([, item]) => (
+    item?.filePath === descriptor.normalizedPath
+  ));
+}
+
+function getThumbnailCacheStatus(file) {
+  if (!file?.path) {
+    return { ok: false, status: "missing", reason: "missing file path", cachePath: "", cacheKey: "" };
+  }
+
+  const descriptor = getThumbnailCacheDescriptor(file);
+  const cacheKey = getThumbnailCacheKey(file);
+  const expectedPath = getThumbnailPath(file);
+  const item = thumbnailCacheManifest.items?.[cacheKey] || null;
+
+  if (!item) {
+    if (fss.existsSync(expectedPath)) {
+      setThumbnailManifestEntry(file, expectedPath);
+      logThumbnailCacheDebug("manifest repaired from existing thumbnail", {
+        path: descriptor.filePath,
+        cacheKey,
+        cachePath: expectedPath
+      });
+      return { ok: true, status: "valid", reason: "manifest repaired", cachePath: expectedPath, cacheKey };
+    }
+
+    if (promoteLegacyThumbnail(file, expectedPath)) {
+      return { ok: true, status: "valid", reason: "legacy thumbnail promoted", cachePath: expectedPath, cacheKey };
+    }
+
+    const staleItem = findThumbnailManifestItemByPath(descriptor);
+    logThumbnailCacheDebug(staleItem ? "cache stale" : "cache miss", {
+      path: descriptor.filePath,
+      cacheKey
+    });
+    return {
+      ok: false,
+      status: staleItem ? "stale" : "missing",
+      reason: staleItem ? "file or thumbnail settings changed" : "manifest entry missing",
+      cachePath: expectedPath,
+      cacheKey
+    };
+  }
+
+  const manifestPath = String(item.thumbnailPath || expectedPath);
+  const cachePath = path.isAbsolute(manifestPath) ? manifestPath : expectedPath;
+
+  if (
+    item.version !== thumbnailCacheVersion ||
+    item.fileSize !== descriptor.fileSize ||
+    item.modifiedTime !== descriptor.modifiedTime ||
+    item.thumbnailSize !== descriptor.thumbnailSize ||
+    item.thumbnailQuality !== descriptor.thumbnailQuality
+  ) {
+    logThumbnailCacheDebug("cache stale", { path: descriptor.filePath, cacheKey });
+    return { ok: false, status: "stale", reason: "manifest metadata changed", cachePath: expectedPath, cacheKey };
+  }
+
+  if (!fss.existsSync(cachePath)) {
+    logThumbnailCacheDebug("cache broken", { path: descriptor.filePath, cacheKey, cachePath });
+    return { ok: false, status: "broken", reason: "thumbnail file missing", cachePath: expectedPath, cacheKey };
+  }
+
+  const dimensions = Number(item.imageWidth) > 0 && Number(item.imageHeight) > 0
+    ? { width: Number(item.imageWidth), height: Number(item.imageHeight), source: "thumbnail-manifest" }
+    : null;
+
+  if (dimensions) {
+    setScanCacheDimensionEntry(file, dimensions, "thumbnail-manifest");
+  }
+
+  logThumbnailCacheDebug("cache hit", { path: descriptor.filePath, cacheKey, cachePath });
+  return { ok: true, status: "valid", reason: "valid thumbnail cache", cachePath, cacheKey, dimensions };
+}
+
+function setThumbnailManifestEntry(file, thumbnailPath, imageSize = null) {
+  const descriptor = getThumbnailCacheDescriptor(file);
+  const cacheKey = getThumbnailCacheKey(file);
+  const width = Number(imageSize?.width || 0);
+  const height = Number(imageSize?.height || 0);
+
+  thumbnailCacheManifest.items[cacheKey] = {
+    filePath: descriptor.normalizedPath,
+    originalFilePath: descriptor.filePath,
+    fileSize: descriptor.fileSize,
+    modifiedTime: descriptor.modifiedTime,
+    thumbnailPath,
+    thumbnailSize: descriptor.thumbnailSize,
+    thumbnailQuality: descriptor.thumbnailQuality,
+    imageWidth: width || undefined,
+    imageHeight: height || undefined,
+    version: thumbnailCacheVersion,
+    createdAt: Date.now()
+  };
+
+  scheduleThumbnailManifestSave();
+}
+
 async function pathExists(filePath) {
   try {
     await fs.access(filePath);
@@ -1554,9 +2160,18 @@ async function createThumbnail(file) {
     return null;
   }
 
+  const cacheStatus = getThumbnailCacheStatus(file);
+
+  if (cacheStatus.ok) {
+    logThumbnailCacheDebug("skip create thumbnail: valid cache", { path: file.path, cachePath: cacheStatus.cachePath });
+    return cacheStatus.cachePath;
+  }
+
   const thumbnailPath = getThumbnailPath(file);
 
   if (await pathExists(thumbnailPath)) {
+    setThumbnailManifestEntry(file, thumbnailPath);
+    logThumbnailCacheDebug("manifest repaired from existing thumbnail", { path: file.path, thumbnailPath });
     return thumbnailPath;
   }
 
@@ -1567,10 +2182,17 @@ async function createThumbnail(file) {
   }
 
   const size = image.getSize();
-  const resizeOption = size.width >= size.height ? { width: 420, quality: "good" } : { height: 420, quality: "good" };
+  setScanCacheDimensionEntry(file, size, "thumbnail-native-image");
+  const { thumbnailSize, thumbnailQuality } = getThumbnailCacheOptions(file);
+  const nativeQuality = thumbnailQuality === "quality" ? "best" : thumbnailQuality === "balanced" ? "better" : "good";
+  const resizeOption = size.width >= size.height
+    ? { width: thumbnailSize, quality: nativeQuality }
+    : { height: thumbnailSize, quality: nativeQuality };
   const thumbnail = image.resize(resizeOption);
-  await fs.mkdir(getThumbnailDir(), { recursive: true });
+  await ensureThumbnailCacheDir();
   await fs.writeFile(thumbnailPath, thumbnail.toPNG());
+  setThumbnailManifestEntry(file, thumbnailPath, size);
+  logThumbnailCacheDebug("thumbnail generated", { path: file.path, thumbnailPath });
   return thumbnailPath;
 }
 
@@ -1731,6 +2353,10 @@ async function collectImagesFromFolders(folderPaths, onProgress = () => {}) {
 }
 
 function createWindow() {
+  if (focusMainWindow()) {
+    return mainWindow;
+  }
+
   mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
@@ -1748,10 +2374,15 @@ function createWindow() {
   mainWindow.on("closed", () => {
     mainWindow = null;
   });
+
+  return mainWindow;
 }
 
+if (gotTheSingleInstanceLock) {
 app.whenReady().then(async () => {
   await loadMetadataCache();
+  await loadScanCacheIndex();
+  await loadThumbnailManifest();
 
   ipcMain.handle("get-app-version", async () => {
     return app.getVersion();
@@ -1846,7 +2477,7 @@ app.whenReady().then(async () => {
   });
 
   ipcMain.handle("get-metadata-cache", async (_event, file) => {
-    return metadataCache[getFileCacheKey(file)] || null;
+    return metadataCache[getFileCacheKey(file)] || getScanCacheIndexStatus(file).metadata?.value || null;
   });
 
   ipcMain.handle("get-metadata-cache-batch", async (_event, files) => {
@@ -1858,24 +2489,73 @@ app.whenReady().then(async () => {
       path: file?.path || "",
       size: file?.size || 0,
       lastModified: file?.lastModified || 0,
-      value: metadataCache[getFileCacheKey(file)] || null
+      value: metadataCache[getFileCacheKey(file)] || getScanCacheIndexStatus(file).metadata?.value || null
     }));
   });
 
   ipcMain.handle("set-metadata-cache", async (_event, file, value) => {
     metadataCache[getFileCacheKey(file)] = value;
+    setScanCacheMetadataEntry(file, value);
     scheduleMetadataCacheSave();
     return true;
   });
 
   ipcMain.handle("clear-metadata-cache", async () => {
     metadataCache = {};
+    Object.values(scanCacheIndex.items || {}).forEach((item) => {
+      if (item && typeof item === "object") {
+        delete item.metadata;
+      }
+    });
+    scheduleScanCacheIndexSave();
     await saveMetadataCache();
     return true;
   });
 
+  ipcMain.handle("get-scan-cache-index-batch", async (_event, files) => {
+    if (!Array.isArray(files)) {
+      return [];
+    }
+
+    const itemByPath = new Map();
+    Object.values(scanCacheIndex.items || {}).forEach((item) => {
+      if (item?.filePath && !itemByPath.has(item.filePath)) {
+        itemByPath.set(item.filePath, item);
+      }
+    });
+
+    return files.map((file) => getScanCacheIndexStatus(file, itemByPath));
+  });
+
+  ipcMain.handle("set-scan-cache-dimensions", async (_event, file, dimensions) => {
+    return setScanCacheDimensionEntry(file, dimensions, dimensions?.source || "renderer");
+  });
+
   ipcMain.handle("get-thumbnail-path", async (_event, file) => {
     return createThumbnail(file);
+  });
+
+  ipcMain.handle("get-thumbnail-cache-status-batch", async (_event, files) => {
+    if (!Array.isArray(files)) {
+      return [];
+    }
+
+    return files.map((file) => {
+      const status = getThumbnailCacheStatus(file);
+
+      return {
+        path: file?.path || "",
+        size: file?.size || 0,
+        lastModified: file?.lastModified || 0,
+        ok: status.ok,
+        status: status.status,
+        reason: status.reason,
+        cachePath: status.ok ? status.cachePath : "",
+        expectedPath: status.cachePath || "",
+        cacheKey: status.cacheKey || "",
+        dimensions: status.dimensions || null
+      };
+    });
   });
 
   ipcMain.handle("get-image-dimensions", async (_event, file) => {
@@ -1905,6 +2585,8 @@ app.whenReady().then(async () => {
       return { ok: false, reason: "invalid-size" };
     }
 
+    setScanCacheDimensionEntry(file, size, "native-image");
+
     return {
       ok: true,
       width: size.width,
@@ -1915,6 +2597,13 @@ app.whenReady().then(async () => {
 
   ipcMain.handle("clear-thumbnail-cache", async () => {
     await fs.rm(getThumbnailDir(), { recursive: true, force: true });
+    thumbnailCacheManifest = { version: thumbnailCacheVersion, items: {} };
+    await saveThumbnailManifest();
+    return true;
+  });
+
+  ipcMain.handle("clear-mobile-preview-cache", async () => {
+    await fs.rm(getMobilePreviewDir(), { recursive: true, force: true });
     return true;
   });
 
@@ -2090,9 +2779,12 @@ app.whenReady().then(async () => {
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createWindow();
+    } else {
+      focusMainWindow();
     }
   });
 });
+}
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") {
@@ -2101,6 +2793,9 @@ app.on("window-all-closed", () => {
 });
 
 app.on("before-quit", () => {
+  flushThumbnailManifestSync();
+  flushScanCacheIndexSync();
+
   if (mobileShareCleanupTimer) {
     clearInterval(mobileShareCleanupTimer);
     mobileShareCleanupTimer = null;
@@ -2112,3 +2807,4 @@ app.on("before-quit", () => {
     mobileSharePort = null;
   }
 });
+

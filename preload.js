@@ -59,8 +59,20 @@ contextBridge.exposeInMainWorld("imageTool", {
     return ipcRenderer.invoke("clear-metadata-cache");
   },
 
+  getScanCacheIndexBatch(files) {
+    return ipcRenderer.invoke("get-scan-cache-index-batch", files);
+  },
+
+  setScanCacheDimensions(file, dimensions) {
+    return ipcRenderer.invoke("set-scan-cache-dimensions", file, dimensions);
+  },
+
   getThumbnailPath(file) {
     return ipcRenderer.invoke("get-thumbnail-path", file);
+  },
+
+  getThumbnailCacheStatusBatch(files) {
+    return ipcRenderer.invoke("get-thumbnail-cache-status-batch", files);
   },
 
   getImageDimensions(file) {
@@ -69,6 +81,10 @@ contextBridge.exposeInMainWorld("imageTool", {
 
   clearThumbnailCache() {
     return ipcRenderer.invoke("clear-thumbnail-cache");
+  },
+
+  clearMobilePreviewCache() {
+    return ipcRenderer.invoke("clear-mobile-preview-cache");
   },
 
   copyImage(filePath) {

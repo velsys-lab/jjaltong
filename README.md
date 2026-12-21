@@ -12,6 +12,8 @@
 
 별도의 설치 과정, Node.js, `npm install`은 필요하지 않습니다.
 
+실사용할 때는 `start-app.bat`가 아니라 포터블 exe를 직접 실행하거나, 그 exe의 바로가기를 바탕화면/시작 화면에 고정하세요. `start-app.bat`와 `npm start`는 개발용이라 CMD 창이 뜰 수 있습니다.
+
 Windows 보안 경고가 뜨면 `추가 정보` → `실행`을 눌러 실행할 수 있습니다. 개인 앱이라 코드 서명이 되어 있지 않아 보안 경고가 뜰 수 있습니다.
 
 ## 주요 기능
@@ -70,6 +72,8 @@ npm start
 
 또는 Windows에서 `start-app.bat` 파일을 실행해도 됩니다.
 
+개발용 실행은 CMD 창이 뜨는 것이 정상입니다. 일반 사용자는 GitHub Releases 또는 `dist` 폴더의 exe를 직접 실행하세요.
+
 ## 포터블 exe 빌드 방법
 
 개발자가 새 exe를 만들 때 사용합니다.
@@ -80,6 +84,14 @@ npm run dist
 ```
 
 결과물은 `dist` 폴더에 생성됩니다.
+
+Windows 포터블 실행 파일 예:
+
+```text
+dist\짤통-0.1.0-win.exe
+```
+
+이 exe를 직접 실행하면 별도의 CMD 창 없이 앱 창만 열립니다. 바탕화면 바로가기나 시작 화면 고정도 이 exe를 대상으로 만드세요.
 
 `dist` 폴더는 GitHub 코드 저장소에 올리지 않고, GitHub Releases에 따로 업로드합니다.
 

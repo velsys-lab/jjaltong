@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
@@ -469,6 +469,10 @@
       font-size: 15px;
     }
 
+    .search-scope-select {
+      min-width: 96px;
+    }
+
     .thumb-size-control {
       display: flex;
       align-items: center;
@@ -711,6 +715,26 @@
       border-color: #e35d5d;
       background: #d64545;
       color: #fff;
+    }
+
+    .classification-toggle-badge.is-red {
+      border-color: rgba(255, 87, 87, 0.58);
+      color: rgba(255, 196, 196, 0.9);
+    }
+
+    .classification-toggle-badge.is-active.is-red {
+      border-color: #ff5b5b;
+      background: #ff3b3b;
+      color: #fff;
+      box-shadow: 0 6px 18px rgba(255, 59, 59, 0.28);
+    }
+
+    mark.search-highlight,
+    .search-highlight {
+      padding: 0 2px;
+      border-radius: 3px;
+      background: #ffe66d;
+      color: #111;
     }
 
     .panel-source-row {
@@ -1308,6 +1332,8 @@
 
     .settings-shell {
       width: min(1180px, 100%);
+      max-width: 100%;
+      min-width: 0;
       margin: 0 auto;
       display: grid;
       gap: 18px;
@@ -1329,20 +1355,58 @@
 
     .settings-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: minmax(0, 1fr) minmax(360px, 1fr);
       gap: 16px;
       align-items: start;
+      width: 100%;
+      min-width: 0;
     }
 
     .settings-card {
       display: grid;
       gap: 14px;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
       padding: 18px;
       border: 1px solid #d9dde5;
       border-radius: 10px;
       background: #ffffff;
       color: #222;
       box-shadow: 0 12px 34px rgba(0, 0, 0, 0.22);
+    }
+
+    .settings-card > * {
+      min-width: 0;
+    }
+
+    .behavior-card {
+      order: 1;
+    }
+
+    .shortcut-card {
+      order: 2;
+    }
+
+    .folder-management-card {
+      order: 3;
+    }
+
+    .folder-management-card + .folder-management-card {
+      order: 4;
+    }
+
+    .scan-cache-card {
+      order: 5;
+    }
+
+    .discord-card {
+      order: 6;
+    }
+
+    .share-loading-card {
+      order: 7;
+      grid-column: 1 / -1;
     }
 
     .settings-card h3 {
@@ -1452,6 +1516,8 @@
       justify-content: flex-end;
       gap: 8px;
       align-items: center;
+      flex-wrap: wrap;
+      min-width: 0;
     }
 
     .settings-actions .filter-button,
@@ -1465,6 +1531,7 @@
     .mobile-access-panel {
       display: grid;
       gap: 10px;
+      min-width: 0;
       padding: 12px;
       border: 1px solid #dde2ea;
       border-radius: 8px;
@@ -1476,16 +1543,29 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
+      min-width: 0;
+    }
+
+    .mobile-access-head > div {
+      min-width: 0;
     }
 
     .mobile-access-head strong {
       display: block;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       color: #222831;
       font-size: 13px;
     }
 
     .mobile-access-head span {
       display: block;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       margin-top: 3px;
       color: #7c8493;
       font-size: 12px;
@@ -1494,6 +1574,156 @@
     .mobile-access-list {
       display: grid;
       gap: 8px;
+      min-width: 0;
+    }
+
+    .folder-management-list {
+      display: grid;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .folder-management-item {
+      display: grid;
+      gap: 8px;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      padding: 10px;
+      border: 1px solid #dde2ea;
+      border-radius: 8px;
+      background: #f8faff;
+    }
+
+    .folder-management-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .folder-management-title {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: #222831;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .folder-management-meta,
+    .folder-management-path {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: #7c8493;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .scan-manager-summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .scan-manager-stat,
+    .scan-progress-item {
+      display: grid;
+      gap: 6px;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      padding: 10px;
+      border: 1px solid #dde2ea;
+      border-radius: 8px;
+      background: #f8faff;
+    }
+
+    .scan-manager-stat span,
+    .scan-progress-meta,
+    .scan-manager-note {
+      color: #7c8493;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .scan-manager-stat strong {
+      display: block;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: #222831;
+      font-size: 14px;
+    }
+
+    .scan-current-file {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .scan-progress-list {
+      display: grid;
+      gap: 10px;
+      min-width: 0;
+      margin-top: 10px;
+    }
+
+    .scan-progress-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-width: 0;
+      color: #222831;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .scan-progress-head span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .scan-progress-head span:last-child {
+      flex: 0 1 auto;
+      text-align: right;
+    }
+
+    .scan-progress-bar {
+      width: 100%;
+      min-width: 0;
+      height: 8px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: #e5e9f1;
+    }
+
+    .scan-progress-fill {
+      width: 0%;
+      height: 100%;
+      border-radius: inherit;
+      background: #276ef1;
+      transition: width 0.18s ease;
+    }
+
+    .scan-manager-actions {
+      justify-content: flex-start;
+      align-items: stretch;
+      margin-top: 12px;
+    }
+
+    .scan-manager-actions .filter-button {
+      min-width: 118px;
     }
 
     .settings-note {
@@ -1596,6 +1826,41 @@
       color: #9ca4b2;
     }
 
+    body.dark .folder-management-item {
+      border-color: #343a45;
+      background: #181b21;
+    }
+
+    body.dark .folder-management-title {
+      color: #e8ebf0;
+    }
+
+    body.dark .folder-management-meta,
+    body.dark .folder-management-path {
+      color: #9ca4b2;
+    }
+
+    body.dark .scan-manager-stat,
+    body.dark .scan-progress-item {
+      border-color: #343a45;
+      background: #181b21;
+    }
+
+    body.dark .scan-manager-stat strong,
+    body.dark .scan-progress-head {
+      color: #e8ebf0;
+    }
+
+    body.dark .scan-manager-stat span,
+    body.dark .scan-progress-meta,
+    body.dark .scan-manager-note {
+      color: #9ca4b2;
+    }
+
+    body.dark .scan-progress-bar {
+      background: #2a2f38;
+    }
+
     body.dark .secret-toggle-button {
       color: #b8bfca;
     }
@@ -1649,6 +1914,12 @@
       max-width: 100%;
     }
 
+    @media (max-width: 1200px) {
+      .settings-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
     @media (max-width: 980px) {
       body:has(.viewer.is-open) main {
         width: 100%;
@@ -1674,10 +1945,6 @@
 
       .status-bar {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-
-      .settings-grid {
-        grid-template-columns: 1fr;
       }
 
       .settings-row {
@@ -2778,6 +3045,15 @@
       </div>
       <div class="toolbar-row">
         <span class="toolbar-label">필터</span>
+        <select class="tag-filter search-scope-select" id="searchScopeSelect" title="검색 범위">
+          <option value="all">전체</option>
+          <option value="fileName">파일명</option>
+          <option value="tags">태그</option>
+          <option value="prompt">프롬프트</option>
+          <option value="model">모델</option>
+          <option value="lora">LoRA</option>
+          <option value="path">경로</option>
+        </select>
         <input class="search-input" id="searchInput" type="search" placeholder="검색: 파일명, 태그, 모델, 프롬프트">
         <button class="filter-button" id="bestFilterButton" type="button">베스트 보기</button>
         <button class="filter-button" id="favoriteFilterButton" type="button">1군만 보기</button>
@@ -2862,7 +3138,7 @@
         <button class="filter-button" id="backToGalleryButton" type="button">갤러리로 돌아가기</button>
       </div>
       <div class="settings-grid">
-        <section class="settings-card">
+        <section class="settings-card discord-card">
           <h3>Discord Webhook</h3>
           <div class="settings-field">
             <label for="discordWebhookInput">이미지 전송 웹훅 URL</label>
@@ -2883,7 +3159,7 @@
             <button class="filter-button" id="discordSaveButton" type="button">저장</button>
           </div>
         </section>
-        <section class="settings-card">
+        <section class="settings-card share-loading-card">
           <h3>공유와 로딩</h3>
           <div class="settings-row">
             <label for="shareExpireSelect">폰 공유 만료 시간</label>
@@ -2932,7 +3208,59 @@
             </select>
           </div>
         </section>
-        <section class="settings-card">
+        <section class="settings-card scan-cache-card">
+          <h3>스캔/캐시 관리</h3>
+          <div class="scan-manager-summary">
+            <div class="scan-manager-stat">
+              <span>전체 이미지</span>
+              <strong id="scanTotalImages">0장</strong>
+            </div>
+            <div class="scan-manager-stat">
+              <span>스캔 상태</span>
+              <strong id="scanOverallStatus">대기 중</strong>
+            </div>
+            <div class="scan-manager-stat">
+              <span>현재 작업</span>
+              <strong class="scan-current-file" id="scanCurrentFile">없음</strong>
+            </div>
+            <div class="scan-manager-stat">
+              <span>마지막 갱신</span>
+              <strong id="scanLastUpdated">-</strong>
+            </div>
+          </div>
+          <div class="scan-progress-list" id="scanProgressList"></div>
+          <div class="settings-actions scan-manager-actions">
+            <button class="filter-button" id="scanPauseButton" type="button">스캔 일시정지</button>
+            <button class="filter-button" id="scanResumeButton" type="button">스캔 재개</button>
+            <button class="filter-button" id="scanRescanCurrentButton" type="button">현재 폴더 재스캔</button>
+            <button class="filter-button" id="scanRetryFailedButton" type="button">실패 항목 다시 스캔</button>
+            <button class="filter-button is-danger" id="scanCleanBrokenCacheButton" type="button">깨진 캐시 정리</button>
+          </div>
+          <div class="settings-actions scan-manager-actions">
+            <button class="filter-button" id="scanMetadataOnlyButton" type="button">메타데이터만 재스캔</button>
+            <button class="filter-button" id="scanDimensionsOnlyButton" type="button">해상도만 재스캔</button>
+            <button class="filter-button" id="scanThumbnailsOnlyButton" type="button">썸네일만 재스캔</button>
+          </div>
+          <p class="scan-manager-note" id="scanManagerNote">분류/태그/웹훅/단축키/마지막 폴더 목록은 이 관리 기능으로 삭제되지 않습니다.</p>
+        </section>
+        <section class="settings-card folder-management-card">
+          <h3>현재 열린 폴더</h3>
+          <div class="folder-management-list" id="openedFolderList">
+            <p class="settings-note">현재 열린 폴더가 없습니다.</p>
+          </div>
+          <p class="settings-note">목록에서 제거해도 실제 폴더나 이미지 파일은 삭제되지 않습니다.</p>
+        </section>
+        <section class="settings-card folder-management-card">
+          <h3>저장된 시작 폴더</h3>
+          <div class="folder-management-list" id="savedStartFolderList">
+            <p class="settings-note">앱 시작 시 자동으로 열 폴더가 없습니다.</p>
+          </div>
+          <div class="settings-actions">
+            <button class="filter-button" id="clearSavedStartFoldersButton" type="button">전체 초기화</button>
+          </div>
+          <p class="settings-note">자동 열림 목록만 정리합니다. 분류, 태그, 설정, 웹훅은 유지됩니다.</p>
+        </section>
+        <section class="settings-card behavior-card">
           <h3>동작과 테마</h3>
           <div class="settings-row">
             <label for="deleteModeSelect">삭제 방식</label>
@@ -2973,7 +3301,7 @@
           </div>
           <p class="settings-note">테마는 메인 화면과 설정 화면에 동시에 적용됩니다.</p>
         </section>
-        <section class="settings-card">
+        <section class="settings-card shortcut-card">
           <h3>단축키 설정</h3>
           <div class="shortcut-setting-list" id="shortcutSettingsList"></div>
           <div class="shortcut-reset-row">
@@ -3292,6 +3620,7 @@
     const mobileShareQr = document.querySelector("#mobileShareQr");
     const mobileShareLinkList = document.querySelector("#mobileShareLinkList");
     const mobileShareDiscordButton = document.querySelector("#mobileShareDiscordButton");
+    const searchScopeSelect = document.querySelector("#searchScopeSelect");
     const searchInput = document.querySelector("#searchInput");
     const thumbSizeSlider = document.querySelector("#thumbSizeSlider");
     const sortSelect = document.querySelector("#sortSelect");
@@ -3321,6 +3650,23 @@
     const hiddenSelectionMoveSelect = document.querySelector("#hiddenSelectionMoveSelect");
     const compareSyncDefaultSelect = document.querySelector("#compareSyncDefaultSelect");
     const clearSavedFolderButton = document.querySelector("#clearSavedFolderButton");
+    const openedFolderList = document.querySelector("#openedFolderList");
+    const savedStartFolderList = document.querySelector("#savedStartFolderList");
+    const clearSavedStartFoldersButton = document.querySelector("#clearSavedStartFoldersButton");
+    const scanTotalImages = document.querySelector("#scanTotalImages");
+    const scanOverallStatus = document.querySelector("#scanOverallStatus");
+    const scanCurrentFile = document.querySelector("#scanCurrentFile");
+    const scanLastUpdated = document.querySelector("#scanLastUpdated");
+    const scanProgressList = document.querySelector("#scanProgressList");
+    const scanPauseButton = document.querySelector("#scanPauseButton");
+    const scanResumeButton = document.querySelector("#scanResumeButton");
+    const scanRescanCurrentButton = document.querySelector("#scanRescanCurrentButton");
+    const scanRetryFailedButton = document.querySelector("#scanRetryFailedButton");
+    const scanCleanBrokenCacheButton = document.querySelector("#scanCleanBrokenCacheButton");
+    const scanMetadataOnlyButton = document.querySelector("#scanMetadataOnlyButton");
+    const scanDimensionsOnlyButton = document.querySelector("#scanDimensionsOnlyButton");
+    const scanThumbnailsOnlyButton = document.querySelector("#scanThumbnailsOnlyButton");
+    const scanManagerNote = document.querySelector("#scanManagerNote");
     const darkModeButton = document.querySelector("#darkModeButton");
     const lightModeButton = document.querySelector("#lightModeButton");
     const secretToggleButtons = document.querySelectorAll(".secret-toggle-button");
@@ -3333,6 +3679,8 @@
     const secondaryKey = "my-image-tool-secondary";
     const rejectedKey = "my-image-tool-rejected";
     const bestKey = "my-image-tool-best";
+    const redFlagsKey = "my-image-tool-red-flags";
+    const redOverridesKey = "my-image-tool-red-overrides";
     const sourceTypesKey = "my-image-tool-source-types";
     const tagsKey = "my-image-tool-tags";
     const tagListKey = "my-image-tool-tag-list";
@@ -3371,6 +3719,7 @@
     const debugModeKey = "my-image-tool-debug-mode";
     const viewerPinnedKey = "my-image-tool-viewer-pinned";
     const unreviewedHighlightKey = "my-image-tool-unreviewed-highlight";
+    const searchScopeKey = "my-image-tool-search-scope";
     const SIZE_FILTER_LIMITS = {
       smallMaxLongSide: 1280,
       mediumMaxLongSide: 2048
@@ -3405,6 +3754,7 @@
     let showOnlyDuplicates = false;
     let isViewerPinned = localStorage.getItem(viewerPinnedKey) === "true";
     let highlightUnreviewed = localStorage.getItem(unreviewedHighlightKey) === "true";
+    let selectedSearchScope = localStorage.getItem(searchScopeKey) || "all";
     let selectedTags = new Set();
     let tagFilterMode = "or";
     let stagedTagFilterTags = new Set();
@@ -3433,11 +3783,13 @@
     let currentFolderLabel = "폴더 없음";
     let currentFolderTitle = "폴더 없음";
     let currentFolderPaths = [];
+    let openedFolders = [];
     let metadataScanLabel = "스캔 대기";
     let metadataScanTimer = null;
     let promptSearchScanTimer = null;
     let promptSearchScanRun = 0;
     let searchRenderTimer = null;
+    let searchResultRefreshTimer = null;
     let backgroundPreloadTimer = null;
     let backgroundPreloadIndex = 0;
     let backgroundPreloadFiles = [];
@@ -3477,12 +3829,18 @@
     let dragSelectionUpHandler = null;
     let dragSelectionCancelHandler = null;
     let tagRefreshTimer = null;
+    let statsUpdateTimer = null;
+    let classificationSaveTimer = null;
+    let pendingClassificationSave = false;
+    let classificationGalleryRenderTimer = null;
     let tagsCache = null;
     let tagListCache = null;
     let favoritesCache = null;
     let secondaryCache = null;
     let rejectedCache = null;
     let bestCache = null;
+    let redFlagsCache = null;
+    let redOverridesCache = null;
     let sourceTypesCache = null;
     let actionHistory = [];
     const infoCache = new Map();
@@ -3491,6 +3849,7 @@
     const filePathCache = new Map();
     const modelCache = new Map();
     const promptSearchCache = new Map();
+    const searchFieldCache = new Map();
     const imageSizeCache = new Map();
     const imageDimensionCache = new Map();
     const imageDimensionPromises = new Map();
@@ -3511,6 +3870,45 @@
     const DEBUG_METADATA = false;
     const DEBUG_NATIVE_DRAG = false;
     const DEBUG_ORIENTATION_FILTER = false;
+    const DEBUG_SCAN_MANAGER = false;
+    const DEBUG_THUMBNAIL_CACHE = false;
+    const DEBUG_CLASSIFY_PERFORMANCE = false;
+    const DEBUG_SEARCH_INDEX = false;
+    const DEBUG_SEARCH_PERFORMANCE = false;
+    const SEARCH_INPUT_DEBOUNCE_MS = 180;
+    const SEARCH_METADATA_REFRESH_DEBOUNCE_MS = 500;
+    const THUMBNAIL_CACHE_VERSION = 1;
+    const CLASSIFICATION_SAVE_DEBOUNCE_MS = 500;
+    const SCAN_STALL_THRESHOLD_MS = 30000;
+    const SCAN_STATUS_RENDER_INTERVAL_MS = 700;
+    const SCAN_JOB_DEFINITIONS = [
+      { type: "thumbnail", label: "썸네일" },
+      { type: "dimensions", label: "해상도" },
+      { type: "metadata", label: "메타데이터" },
+      { type: "mobilePreview", label: "모바일 프리뷰", passive: true }
+    ];
+    const scanManager = {
+      paused: false,
+      running: false,
+      currentType: "",
+      currentFile: "",
+      lastProgressAt: Date.now(),
+      lastRenderedAt: 0,
+      status: "대기 중",
+      jobs: Object.fromEntries(SCAN_JOB_DEFINITIONS.map((job) => [job.type, {
+        type: job.type,
+        label: job.label,
+        passive: Boolean(job.passive),
+        total: 0,
+        done: new Set(),
+        failed: new Map(),
+        queue: new Map(),
+        inProgress: new Set(),
+        currentFile: "",
+        lastProgressAt: Date.now()
+      }]))
+    };
+    let scanStatusRefreshing = false;
     const newTagDebugLines = [];
     const DEFAULT_KEYMAP = {
       best: { primary: "B", secondary: "4" },
@@ -3520,13 +3918,15 @@
       undo: { primary: "Z", secondary: "" },
       compare: { primary: "C", secondary: "" },
       compareSync: { primary: "Y", secondary: "" },
-      compareResetZoom: { primary: "R", secondary: "" }
+      compareResetZoom: { primary: "0", secondary: "" },
+      red: { primary: "R", secondary: "" }
     };
     const shortcutActions = [
       { id: "best", label: "베스트" },
       { id: "favorite", label: "1군" },
       { id: "secondary", label: "2군" },
       { id: "rejected", label: "버림" },
+      { id: "red", label: "Red" },
       { id: "undo", label: "마지막 작업 되돌리기" },
       { id: "compare", label: "비교보기" },
       { id: "compareSync", label: "비교화면 동기화" },
@@ -3604,6 +4004,14 @@
       console.debug("[orientation-filter]", message, data);
     }
 
+    function logScanManagerDebug(message, data = {}) {
+      if (!DEBUG_SCAN_MANAGER && !DEBUG_MODE) {
+        return;
+      }
+
+      console.debug("[scan-manager]", message, data);
+    }
+
     function isCardDragTarget(target) {
       return Boolean(target?.closest?.(".image-card"));
     }
@@ -3632,11 +4040,13 @@
       filePathCache.clear();
       modelCache.clear();
       promptSearchCache.clear();
+      searchFieldCache.clear();
       imageSizeCache.clear();
       imageDimensionCache.clear();
       imageDimensionPromises.clear();
       imageDimensionFailed.clear();
       pendingOrientationDimensionFiles.clear();
+      updateScanStatusUI({ force: true });
       duplicateGroupCache.clear();
       selectedImageIds.clear();
       setSelectionAnchor(null);
@@ -3645,6 +4055,21 @@
       backgroundPreloadFiles = [];
       metadataScanDone = 0;
       metadataScanTotal = 0;
+      scanManager.paused = false;
+      scanManager.running = false;
+      scanManager.currentType = "";
+      scanManager.currentFile = "";
+      scanManager.lastProgressAt = Date.now();
+      SCAN_JOB_DEFINITIONS.forEach((definition) => {
+        const job = getScanJob(definition.type);
+        job.total = 0;
+        job.done.clear();
+        job.failed.clear();
+        job.queue.clear();
+        job.inProgress.clear();
+        job.currentFile = "";
+        job.lastProgressAt = Date.now();
+      });
       if (metadataScanDoneTimer) {
         clearTimeout(metadataScanDoneTimer);
         metadataScanDoneTimer = null;
@@ -3766,6 +4191,14 @@
             normalizeShortcutEntry(action, stored[action])
           ])
         );
+
+        if (
+          !stored.red &&
+          normalizeShortcutKey(migrated.red?.primary) === "R" &&
+          normalizeShortcutKey(migrated.compareResetZoom?.primary) === "R"
+        ) {
+          migrated.compareResetZoom = { ...migrated.compareResetZoom, primary: "0" };
+        }
 
         return keymapHasCollision(migrated) ? cloneDefaultKeymap() : migrated;
       } catch {
@@ -3956,6 +4389,7 @@
         [shortcutText("favorite"), "1군"],
         [shortcutText("secondary"), "2군"],
         [shortcutText("rejected"), "버림"],
+        [shortcutText("red"), "Red"],
         [shortcutText("undo"), "마지막 작업 되돌리기"],
         [shortcutText("compare"), "비교보기"],
         [shortcutText("compareSync"), "비교화면 동기화"],
@@ -3987,6 +4421,7 @@
         `${shortcutText("favorite")} 1군`,
         `${shortcutText("secondary")} 2군`,
         `${shortcutText("rejected")} 버림`,
+        `${shortcutText("red")} Red`,
         `${shortcutText("undo")} 되돌리기`,
         `${shortcutText("compareResetZoom")} 초기화`,
         `${shortcutText("compareSync")} 동기화`
@@ -4010,6 +4445,7 @@
       let favoriteCount = 0;
       let secondaryCount = 0;
       let rejectedCount = 0;
+      let redCount = 0;
       let taggedCount = 0;
       const tags = getTags();
 
@@ -4018,14 +4454,17 @@
         if (favoriteSet.has(imageId)) favoriteCount += 1;
         if (secondarySet.has(imageId)) secondaryCount += 1;
         if (rejectedSet.has(imageId)) rejectedCount += 1;
+        if (isRedMarked(file)) redCount += 1;
         if ((tags[imageId] || []).length > 0) taggedCount += 1;
       });
 
       statusTotal.textContent = `전체 ${selectedImageFiles.length}`;
       statusVisible.textContent = `표시 ${visibleImageFiles.length}`;
       statusSelected.textContent = `선택 ${selectedImageIds.size}`;
-      statusClassified.textContent = `1군 ${favoriteCount} · 2군 ${secondaryCount} · 버림 ${rejectedCount} · 태그 ${taggedCount}`;
+      statusClassified.textContent = `1군 ${favoriteCount} · 2군 ${secondaryCount} · 버림 ${rejectedCount} · Red ${redCount} · 태그 ${taggedCount}`;
       statusScan.textContent = metadataScanLabel;
+      currentFolderLabel = getFolderLabel(currentFolderPaths);
+      currentFolderTitle = selectedSourceFolder || getFolderTitle(currentFolderPaths);
       statusFolder.textContent = currentFolderLabel;
       statusFolder.title = currentFolderTitle;
     }
@@ -4035,14 +4474,14 @@
       hideRedButton.classList.toggle("is-red-visible", !hideRed);
       hideRedButton.classList.toggle("is-red-hidden", hideRed);
       hideRedButton.textContent = hideRed ? "red 보이기" : "red 숨기기";
-      hideRedButton.title = hideRed ? "red 태그 이미지는 숨겨진 상태" : "red 태그 이미지가 보이는 상태";
+      hideRedButton.title = hideRed ? "Red 마킹 또는 red 태그 이미지는 숨겨진 상태" : "Red 마킹 또는 red 태그 이미지가 보이는 상태";
     }
 
     function updateRedOnlyButton() {
       redOnlyButton.classList.toggle("is-active", showOnlyRed);
       redOnlyButton.classList.toggle("is-red-visible", showOnlyRed);
       redOnlyButton.textContent = showOnlyRed ? "Red 전체 보기" : "Red만 보기";
-      redOnlyButton.title = "red 태그가 붙은 이미지만 표시합니다.";
+      redOnlyButton.title = "Red 마킹 또는 red 태그가 있는 이미지만 표시합니다.";
     }
 
     function updateHideRejectedButton() {
@@ -4094,6 +4533,22 @@
       return bestCache;
     }
 
+    function getRedFlags() {
+      if (!redFlagsCache) {
+        redFlagsCache = JSON.parse(localStorage.getItem(redFlagsKey) || "[]");
+      }
+
+      return redFlagsCache;
+    }
+
+    function getRedOverrides() {
+      if (!redOverridesCache) {
+        redOverridesCache = JSON.parse(localStorage.getItem(redOverridesKey) || "[]");
+      }
+
+      return redOverridesCache;
+    }
+
     function getSourceTypes() {
       if (!sourceTypesCache) {
         sourceTypesCache = JSON.parse(localStorage.getItem(sourceTypesKey) || "{}");
@@ -4102,24 +4557,72 @@
       return sourceTypesCache;
     }
 
+    function logClassifyPerformance(message, data = {}) {
+      if (DEBUG_CLASSIFY_PERFORMANCE) {
+        console.debug("[classify-performance]", message, data);
+      }
+    }
+
+    function flushClassificationSave() {
+      if (classificationSaveTimer) {
+        clearTimeout(classificationSaveTimer);
+        classificationSaveTimer = null;
+      }
+
+      if (!pendingClassificationSave) {
+        return;
+      }
+
+      pendingClassificationSave = false;
+      localStorage.setItem(favoritesKey, JSON.stringify(favoritesCache || getFavorites()));
+      localStorage.setItem(secondaryKey, JSON.stringify(secondaryCache || getSecondary()));
+      localStorage.setItem(rejectedKey, JSON.stringify(rejectedCache || getRejected()));
+      localStorage.setItem(bestKey, JSON.stringify(bestCache || getBest()));
+      localStorage.setItem(redFlagsKey, JSON.stringify(redFlagsCache || getRedFlags()));
+      localStorage.setItem(redOverridesKey, JSON.stringify(redOverridesCache || getRedOverrides()));
+      logClassifyPerformance("classification save flushed");
+    }
+
+    function scheduleClassificationSave() {
+      pendingClassificationSave = true;
+
+      if (classificationSaveTimer) {
+        clearTimeout(classificationSaveTimer);
+      }
+
+      classificationSaveTimer = setTimeout(() => {
+        flushClassificationSave();
+      }, CLASSIFICATION_SAVE_DEBOUNCE_MS);
+    }
+
     function saveFavorites(favorites) {
       favoritesCache = favorites;
-      localStorage.setItem(favoritesKey, JSON.stringify(favorites));
+      scheduleClassificationSave();
     }
 
     function saveSecondary(secondary) {
       secondaryCache = secondary;
-      localStorage.setItem(secondaryKey, JSON.stringify(secondary));
+      scheduleClassificationSave();
     }
 
     function saveRejected(rejected) {
       rejectedCache = rejected;
-      localStorage.setItem(rejectedKey, JSON.stringify(rejected));
+      scheduleClassificationSave();
     }
 
     function saveBest(best) {
       bestCache = best;
-      localStorage.setItem(bestKey, JSON.stringify(best));
+      scheduleClassificationSave();
+    }
+
+    function saveRedFlags(redFlags) {
+      redFlagsCache = redFlags;
+      scheduleClassificationSave();
+    }
+
+    function saveRedOverrides(redOverrides) {
+      redOverridesCache = redOverrides;
+      scheduleClassificationSave();
     }
 
     function saveSourceTypes(sourceTypes) {
@@ -4135,33 +4638,92 @@
       return type === "gpt" ? "GPT" : type === "reference" ? "참고" : "작업물";
     }
 
+    function getPathName(pathValue = "") {
+      return String(pathValue || "").replace(/\\/g, "/").split("/").filter(Boolean).pop() || String(pathValue || "");
+    }
+
+    function getParentPathHint(pathValue = "") {
+      const parts = String(pathValue || "").replace(/\\/g, "/").split("/").filter(Boolean);
+
+      if (parts.length <= 1) {
+        return "";
+      }
+
+      return parts.slice(0, -1).join("/");
+    }
+
+    function getFolderId(pathValue = "") {
+      return getPathKey(pathValue);
+    }
+
     function getSourceFolder(file) {
       return file?.sourceFolder || file?.rootFolderPath || "";
     }
 
     function getSourceFolderName(file) {
       const folderPath = getSourceFolder(file);
-      return file?.sourceFolderName || (folderPath ? folderPath.replace(/\\/g, "/").split("/").filter(Boolean).pop() : "") || "폴더 없음";
+      return file?.sourceFolderName || (folderPath ? getPathName(folderPath) : "") || "폴더 없음";
     }
 
-    function normalizeLoadedImageFiles(files) {
+    function inferSourceFolderForFile(file, folderPaths = []) {
+      const existingFolder = getSourceFolder(file);
+
+      if (existingFolder) {
+        return existingFolder;
+      }
+
+      const fullPath = file?.path || "";
+
+      if (fullPath && folderPaths.length > 0) {
+        const normalizedFullPath = getPathKey(fullPath);
+        const matchedFolder = uniqueFolderPaths(folderPaths)
+          .sort((a, b) => b.length - a.length)
+          .find((folderPath) => normalizedFullPath.startsWith(`${getPathKey(folderPath)}/`) || normalizedFullPath === getPathKey(folderPath));
+
+        if (matchedFolder) {
+          return matchedFolder;
+        }
+      }
+
+      if (file?.webkitRelativePath) {
+        return file.webkitRelativePath.split("/").filter(Boolean)[0] || "";
+      }
+
+      return "";
+    }
+
+    function getRelativePathForFile(file, sourceFolder = "") {
+      if (file?.relativePath) {
+        return file.relativePath;
+      }
+
+      if (file?.path && sourceFolder) {
+        const normalizedPath = file.path.replace(/\\/g, "/");
+        const normalizedFolder = sourceFolder.replace(/\\/g, "/");
+
+        if (normalizedPath.toLowerCase().startsWith(`${normalizedFolder.toLowerCase()}/`)) {
+          return normalizedPath.slice(normalizedFolder.length + 1);
+        }
+      }
+
+      return file?.webkitRelativePath || file?.name || "";
+    }
+
+    function normalizeLoadedImageFiles(files, folderPaths = []) {
       const seenPaths = new Set();
 
       return files.map((file) => {
-        const sourceFolder = getSourceFolder(file);
-        const fallbackFolder = file.webkitRelativePath
-          ? file.webkitRelativePath.split("/").filter(Boolean)[0] || ""
-          : "";
+        const sourceFolder = inferSourceFolderForFile(file, folderPaths);
         const normalizedFile = file;
 
-        if (!normalizedFile.sourceFolder) {
-          normalizedFile.sourceFolder = sourceFolder || fallbackFolder;
-        }
+        normalizedFile.fullPath = normalizedFile.path || normalizedFile.fullPath || normalizedFile.webkitRelativePath || normalizedFile.name || "";
+        normalizedFile.sourceFolder = sourceFolder;
 
         if (!normalizedFile.sourceFolderName) {
           normalizedFile.sourceFolderName = getSourceFolderName(normalizedFile);
         }
 
+        normalizedFile.relativePath = getRelativePathForFile(normalizedFile, normalizedFile.sourceFolder);
         return normalizedFile;
       }).filter((file) => {
         const key = (file.path || file.webkitRelativePath || file.name || "").toLowerCase();
@@ -4176,6 +4738,10 @@
     }
 
     function getSourceFolderOptions() {
+      if (openedFolders.length > 0) {
+        return getOpenedFolderOptions();
+      }
+
       const folders = new Map();
 
       selectedImageFiles.forEach((file) => {
@@ -4195,6 +4761,62 @@
 
     function matchesSourceFolderFilter(file) {
       return !selectedSourceFolder || getSourceFolder(file) === selectedSourceFolder;
+    }
+
+    function createOpenedFolder(pathValue, files = selectedImageFiles) {
+      const normalizedPath = String(pathValue || "");
+      const imageCount = files.filter((file) => getPathKey(getSourceFolder(file)) === getPathKey(normalizedPath)).length;
+
+      return {
+        id: getFolderId(normalizedPath),
+        path: normalizedPath,
+        name: getPathName(normalizedPath) || normalizedPath,
+        imageCount,
+        missing: false,
+        addedAt: Date.now()
+      };
+    }
+
+    function rebuildOpenedFolders(folderPaths = currentFolderPaths, files = selectedImageFiles) {
+      const previousById = new Map(openedFolders.map((folder) => [folder.id, folder]));
+      openedFolders = uniqueFolderPaths(folderPaths)
+        .map((folderPath) => {
+          const folder = createOpenedFolder(folderPath, files);
+          const previous = previousById.get(folder.id);
+          return previous
+            ? { ...folder, addedAt: previous.addedAt || folder.addedAt, missing: previous.missing || false }
+            : folder;
+        })
+        .filter((folder) => folder.path);
+    }
+
+    function updateOpenedFolderCounts() {
+      openedFolders = openedFolders.map((folder) => ({
+        ...folder,
+        imageCount: selectedImageFiles.filter((file) => getPathKey(getSourceFolder(file)) === folder.id).length
+      }));
+    }
+
+    function getOpenedFolderOptions() {
+      updateOpenedFolderCounts();
+      const nameCounts = new Map();
+      openedFolders.forEach((folder) => {
+        nameCounts.set(folder.name, (nameCounts.get(folder.name) || 0) + 1);
+      });
+
+      return openedFolders
+        .map((folder) => {
+          const needsHint = nameCounts.get(folder.name) > 1;
+          const hint = needsHint ? getParentPathHint(folder.path) : "";
+          return {
+            path: folder.path,
+            name: folder.name,
+            label: hint ? `${folder.name} · ${hint}` : folder.name,
+            imageCount: folder.imageCount,
+            missing: folder.missing
+          };
+        })
+        .sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path));
     }
 
     function getTags() {
@@ -4303,6 +4925,7 @@
       saveTagList(tagList);
       if (changedCount > 0) {
         saveTags(tags);
+        updateSearchFieldsForFiles(selectedImageFiles);
       }
       renderTagFilter();
       renderTagList();
@@ -4382,11 +5005,48 @@
       return `file:///${filePath.replaceAll("\\", "/")}`;
     }
 
+    function getThumbnailCacheLongSide() {
+      return Math.max(420, Math.min(920, Math.round(Number(thumbSize || 180) * 2)));
+    }
+
+    function getThumbnailCacheQuality() {
+      return thumbnailQualitySelect?.value || localStorage.getItem(thumbnailQualityKey) || "balanced";
+    }
+
+    function getThumbnailCacheRequest(file) {
+      return {
+        path: getOriginalFilePath(file),
+        name: file?.name || getPathName(file?.path || ""),
+        size: Number(file?.size || 0),
+        lastModified: Number(file?.lastModified || 0),
+        thumbnailSize: getThumbnailCacheLongSide(),
+        thumbnailQuality: getThumbnailCacheQuality(),
+        thumbnailCacheVersion: THUMBNAIL_CACHE_VERSION
+      };
+    }
+
+    function getScanCacheRequest(file) {
+      return {
+        path: getOriginalFilePath(file),
+        name: file?.name || getPathName(file?.path || ""),
+        size: Number(file?.size || 0),
+        lastModified: Number(file?.lastModified || 0)
+      };
+    }
+
+    function logThumbnailCacheDebug(message, data = {}) {
+      if (DEBUG_THUMBNAIL_CACHE) {
+        console.debug("[thumbnail-cache]", message, data);
+      }
+    }
+
     async function setThumbnailSource(image, file) {
       const imageId = getImageId(file);
 
       if (thumbnailUrlCache.has(imageId)) {
         image.src = thumbnailUrlCache.get(imageId);
+        logThumbnailCacheDebug("thumbnail displayed from cache", { imageId });
+        markScanProgress("thumbnail", file, "done");
         return;
       }
 
@@ -4395,24 +5055,32 @@
       }
 
       thumbnailInProgress.add(imageId);
+      const originalPath = getOriginalFilePath(file);
 
-      if (!file.path || !window.imageTool?.getThumbnailPath) {
+      if (!originalPath || !window.imageTool?.getThumbnailPath) {
         const fallbackUrl = getImageUrl(file);
         thumbnailUrlCache.set(imageId, fallbackUrl);
         image.src = fallbackUrl;
+        markScanProgress("thumbnail", file, "done");
         thumbnailInProgress.delete(imageId);
         return;
       }
 
       try {
-        const thumbnailPath = await window.imageTool.getThumbnailPath(file);
+        const thumbnailPath = await window.imageTool.getThumbnailPath(getThumbnailCacheRequest(file));
         const thumbnailUrl = thumbnailPath ? pathToFileUrl(thumbnailPath) : getImageUrl(file);
         thumbnailUrlCache.set(imageId, thumbnailUrl);
         image.src = thumbnailUrl;
+        logThumbnailCacheDebug(thumbnailPath ? "thumbnail displayed from cache/generated file" : "thumbnail displayed from original fallback", {
+          imageId,
+          thumbnailPath
+        });
+        markScanProgress("thumbnail", file, "done");
       } catch {
         const fallbackUrl = getImageUrl(file);
         thumbnailUrlCache.set(imageId, fallbackUrl);
         image.src = fallbackUrl;
+        markScanProgress("thumbnail", file, "failed", new Error("썸네일 생성 실패"));
       } finally {
         thumbnailInProgress.delete(imageId);
       }
@@ -4442,9 +5110,18 @@
         clearTimeout(backgroundReprioritizeTimer);
         backgroundReprioritizeTimer = null;
       }
+      if (searchResultRefreshTimer) {
+        clearTimeout(searchResultRefreshTimer);
+        searchResultRefreshTimer = null;
+      }
     }
 
     function scheduleBackgroundPreload(delay = 1800) {
+      if (scanManager.paused) {
+        updateScanStatusUI({ force: true });
+        return;
+      }
+
       if (backgroundPreloadTimer) {
         clearTimeout(backgroundPreloadTimer);
       }
@@ -4459,10 +5136,37 @@
       const centerIndex = getViewportCenterIndex();
       const visibleOrder = new Map(visibleImageFiles.map((file, index) => [getImageId(file), index]));
       const selectedOrder = new Map(selectedImageFiles.map((file, index) => [getImageId(file), index]));
+      refreshScanManagerFromCurrentFiles();
+
+      ["thumbnail", "dimensions", "metadata"].forEach((type) => {
+        const job = getScanJob(type);
+        job.queue.clear();
+        job.inProgress.clear();
+      });
+
+      const thumbnailJob = getScanJob("thumbnail");
+      const dimensionsJob = getScanJob("dimensions");
+      const metadataJob = getScanJob("metadata");
       backgroundPreloadFiles = [...selectedImageFiles]
         .filter((file) => {
           const imageId = getImageId(file);
-          return !modelCache.has(imageId) || modelCache.get(imageId) === "스캔 전" || !thumbnailUrlCache.has(imageId);
+          const needsThumbnail = !isScanJobDone("thumbnail", file);
+          const needsMetadata = !isScanJobDone("metadata", file);
+          const needsDimensions = !isScanJobDone("dimensions", file);
+
+          if (needsThumbnail) {
+            thumbnailJob.queue.set(imageId, file);
+          }
+
+          if (needsDimensions) {
+            dimensionsJob.queue.set(imageId, file);
+          }
+
+          if (needsMetadata) {
+            metadataJob.queue.set(imageId, file);
+          }
+
+          return needsThumbnail || needsMetadata || needsDimensions;
         })
         .sort((a, b) => {
           const aImageId = getImageId(a);
@@ -4471,16 +5175,15 @@
           const bIndex = visibleOrder.get(bImageId) ?? selectedOrder.get(bImageId) ?? centerIndex;
           return Math.abs(aIndex - centerIndex) - Math.abs(bIndex - centerIndex) || b.lastModified - a.lastModified;
         });
-      metadataScanTotal = selectedImageFiles.filter((file) => {
-        const imageId = getImageId(file);
-        return !modelCache.has(imageId) || modelCache.get(imageId) === "스캔 전";
-      }).length;
-      metadataScanDone = 0;
+      metadataScanTotal = selectedImageFiles.length;
+      metadataScanDone = getScanJobDoneCount(getScanJob("metadata"));
       debugLog("scroll", "백그라운드 queue 준비", {
         centerIndex,
         thumbnailQueueLength: backgroundPreloadFiles.length,
-        metadataQueueLength: metadataScanTotal
+        metadataQueueLength: getScanJob("metadata").queue.size
       }, 1000);
+      scanManager.lastProgressAt = Date.now();
+      updateScanStatusUI({ force: true });
       updateMetadataScanStatus();
     }
 
@@ -4508,10 +5211,18 @@
     }
 
     function updateMetadataScanStatus() {
+      const metadataJob = getScanJob("metadata");
+
+      if (metadataJob) {
+        metadataScanTotal = metadataJob.total || selectedImageFiles.length;
+        metadataScanDone = getScanJobDoneCount(metadataJob);
+      }
+
       if (metadataScanTotal === 0) {
         metadataScanStatus.classList.remove("is-open");
         metadataScanStatus.textContent = "";
         metadataScanLabel = "스캔 대기";
+        updateScanStatusUI({ force: true, skipStatusBar: true });
         updateStatusBar();
         return;
       }
@@ -4520,6 +5231,7 @@
         metadataScanStatus.classList.add("is-open");
         metadataScanStatus.textContent = "메타데이터 스캔 완료";
         metadataScanLabel = "스캔 완료";
+        updateScanStatusUI({ force: true, skipStatusBar: true });
         updateStatusBar();
 
         if (metadataScanDoneTimer) {
@@ -4537,7 +5249,689 @@
       metadataScanStatus.classList.add("is-open");
       metadataScanStatus.textContent = `메타데이터 스캔 중 ${metadataScanDone} / ${metadataScanTotal}`;
       metadataScanLabel = `스캔 중 ${metadataScanDone} / ${metadataScanTotal}`;
+      updateScanStatusUI({ force: true, skipStatusBar: true });
       updateStatusBar();
+    }
+
+    function getScanJob(type) {
+      return scanManager.jobs[type] || null;
+    }
+
+    function getScanFileName(file) {
+      return file?.relativePath || file?.webkitRelativePath || file?.name || getPathName(file?.path || "") || "알 수 없음";
+    }
+
+    function getScanCacheState(type, file) {
+      const imageId = getImageId(file);
+      const job = getScanJob(type);
+
+      if (job?.failed.has(imageId)) {
+        return { status: "failed", valid: false, reason: "previous failure" };
+      }
+
+      if (type === "thumbnail") {
+        return thumbnailUrlCache.has(imageId)
+          ? { status: "valid", valid: true, reason: "thumbnail cache" }
+          : { status: "missing", valid: false, reason: "thumbnail cache missing" };
+      }
+
+      if (type === "dimensions") {
+        const dimensions = getImageDimensions(file);
+
+        if (dimensions?.width > 0 && dimensions?.height > 0) {
+          return { status: "valid", valid: true, reason: "dimension cache", dimensions };
+        }
+
+        if (imageDimensionFailed.has(imageId)) {
+          return { status: "failed", valid: false, reason: "dimension read failed" };
+        }
+
+        return { status: "missing", valid: false, reason: "dimension cache missing" };
+      }
+
+      if (type === "metadata") {
+        if (modelCache.has(imageId) && modelCache.get(imageId) !== "스캔 전") {
+          return { status: "valid", valid: true, reason: "metadata cache" };
+        }
+
+        return { status: "missing", valid: false, reason: "metadata cache missing" };
+      }
+
+      if (type === "mobilePreview") {
+        return { status: "on-demand", valid: true, reason: "on-demand only" };
+      }
+
+      return { status: "missing", valid: false, reason: "unknown scan type" };
+    }
+
+    function isScanJobDone(type, file) {
+      return getScanCacheState(type, file).valid;
+    }
+
+    function getScanCurrentFileMap() {
+      return new Map(selectedImageFiles.map((file) => [getImageId(file), file]));
+    }
+
+    function refreshScanManagerFromCurrentFiles() {
+      const fileMap = getScanCurrentFileMap();
+      const currentIds = new Set(fileMap.keys());
+
+      scanStatusRefreshing = true;
+
+      try {
+        SCAN_JOB_DEFINITIONS.forEach((definition) => {
+          const job = getScanJob(definition.type);
+
+          if (!job) {
+            return;
+          }
+
+          job.total = definition.passive ? 0 : selectedImageFiles.length;
+
+          [...job.done].forEach((imageId) => {
+            if (!currentIds.has(imageId)) {
+              job.done.delete(imageId);
+            }
+          });
+
+          [...job.failed.keys()].forEach((imageId) => {
+            if (!currentIds.has(imageId)) {
+              job.failed.delete(imageId);
+            }
+          });
+
+          [...job.queue.keys()].forEach((imageId) => {
+            if (!currentIds.has(imageId)) {
+              job.queue.delete(imageId);
+            }
+          });
+
+          selectedImageFiles.forEach((file) => {
+            const imageId = getImageId(file);
+
+            if (isScanJobDone(definition.type, file)) {
+              job.done.add(imageId);
+              job.failed.delete(imageId);
+            } else {
+              job.done.delete(imageId);
+            }
+          });
+        });
+      } finally {
+        scanStatusRefreshing = false;
+      }
+    }
+
+    function getScanJobDoneCount(job) {
+      return Math.min(job.total, job.done.size);
+    }
+
+    function getScanJobFailedCount(job) {
+      return job.failed.size;
+    }
+
+    function getScanJobPendingCount(job) {
+      return job.queue.size;
+    }
+
+    function getScanOverallTotals() {
+      refreshScanManagerFromCurrentFiles();
+      const activeJobs = SCAN_JOB_DEFINITIONS
+        .map((definition) => getScanJob(definition.type))
+        .filter((job) => job && !job.passive);
+
+      return activeJobs.reduce((totals, job) => {
+        totals.total += job.total;
+        totals.done += getScanJobDoneCount(job);
+        totals.failed += getScanJobFailedCount(job);
+        totals.pending += getScanJobPendingCount(job);
+        totals.queued += job.queue.size;
+        totals.inProgress += job.inProgress.size;
+        return totals;
+      }, { total: 0, done: 0, failed: 0, pending: 0, queued: 0, inProgress: 0 });
+    }
+
+    function isScanStalled(totals = getScanOverallTotals()) {
+      if (scanManager.paused || totals.pending === 0) {
+        return false;
+      }
+
+      const hasActiveWorker = scanManager.running || backgroundPreloadBusy || orientationDimensionScanBusy || totals.inProgress > 0;
+      const hasScheduledWork = Boolean(backgroundPreloadTimer || orientationDimensionScanTimer);
+      const inactiveTooLong = Date.now() - scanManager.lastProgressAt > SCAN_STALL_THRESHOLD_MS;
+
+      return inactiveTooLong && (hasActiveWorker || (!hasScheduledWork && (totals.queued > 0 || backgroundPreloadIndex < backgroundPreloadFiles.length)));
+    }
+
+    function getScanOverallStatus(totals = getScanOverallTotals()) {
+      if (scanManager.paused) {
+        return "일시정지";
+      }
+
+      if (isScanStalled(totals)) {
+        return "멈춤 의심";
+      }
+
+      if (totals.total === 0 || selectedImageFiles.length === 0) {
+        return "대기 중";
+      }
+
+      if (scanManager.running ||
+          backgroundPreloadBusy ||
+          orientationDimensionScanBusy ||
+          totals.queued > 0 ||
+          Boolean(backgroundPreloadTimer) ||
+          backgroundPreloadIndex < backgroundPreloadFiles.length) {
+        return "진행 중";
+      }
+
+      if (totals.pending === 0 && totals.failed === 0) {
+        return "완료";
+      }
+
+      if (totals.failed > 0 && totals.pending === 0) {
+        return "오류";
+      }
+
+      return "대기 중";
+    }
+
+    function getScanStatus() {
+      const totals = getScanOverallTotals();
+      const status = getScanOverallStatus(totals);
+
+      return {
+        paused: scanManager.paused,
+        running: scanManager.running || backgroundPreloadBusy || orientationDimensionScanBusy,
+        status,
+        totalImages: selectedImageFiles.length,
+        currentFile: scanManager.currentFile,
+        lastProgressAt: scanManager.lastProgressAt,
+        totals,
+        jobs: Object.fromEntries(SCAN_JOB_DEFINITIONS.map((definition) => {
+          const job = getScanJob(definition.type);
+          return [definition.type, {
+            total: job.total,
+            done: getScanJobDoneCount(job),
+            failed: getScanJobFailedCount(job),
+            pending: getScanJobPendingCount(job),
+            queued: job.queue.size,
+            currentFile: job.currentFile
+          }];
+        }))
+      };
+    }
+
+    function formatScanTime(value = Date.now()) {
+      return new Date(value).toLocaleTimeString("ko-KR", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      });
+    }
+
+    function getScanStatusBarText(status, totals) {
+      if (selectedImageFiles.length === 0) {
+        return "스캔 대기";
+      }
+
+      if (status === "멈춤 의심") {
+        return "스캔 멈춤 의심";
+      }
+
+      if (status === "완료") {
+        return "스캔 완료";
+      }
+
+      if (status === "일시정지") {
+        return "스캔 일시정지";
+      }
+
+      const metadataJob = getScanJob("metadata");
+      return metadataJob
+        ? `스캔: 메타데이터 ${getScanJobDoneCount(metadataJob)} / ${metadataJob.total}`
+        : `스캔 ${totals.done} / ${totals.total}`;
+    }
+
+    function updateScanControlButtons(status) {
+      if (scanPauseButton) {
+        scanPauseButton.disabled = scanManager.paused || selectedImageFiles.length === 0;
+      }
+
+      if (scanResumeButton) {
+        scanResumeButton.disabled = !scanManager.paused || selectedImageFiles.length === 0;
+      }
+
+      const hasFiles = selectedImageFiles.length > 0;
+      [scanRescanCurrentButton, scanRetryFailedButton, scanCleanBrokenCacheButton, scanMetadataOnlyButton, scanDimensionsOnlyButton, scanThumbnailsOnlyButton]
+        .forEach((button) => {
+          if (button) {
+            button.disabled = !hasFiles;
+          }
+        });
+
+      if (scanManagerNote) {
+        scanManagerNote.textContent = status === "멈춤 의심"
+          ? "스캔이 멈춘 것 같으면 재개 또는 실패 항목 다시 스캔을 눌러주세요. 분류/태그는 삭제되지 않습니다."
+          : "분류/태그/웹훅/단축키/마지막 폴더 목록은 이 관리 기능으로 삭제되지 않습니다.";
+      }
+    }
+
+    function renderScanProgressList() {
+      if (!scanProgressList) {
+        return;
+      }
+
+      scanProgressList.innerHTML = "";
+
+      SCAN_JOB_DEFINITIONS.forEach((definition) => {
+        const job = getScanJob(definition.type);
+        const item = document.createElement("div");
+        const head = document.createElement("div");
+        const label = document.createElement("span");
+        const count = document.createElement("span");
+        const bar = document.createElement("div");
+        const fill = document.createElement("div");
+        const meta = document.createElement("div");
+        const done = getScanJobDoneCount(job);
+        const failed = getScanJobFailedCount(job);
+        const percent = job.total > 0 ? Math.round((done / job.total) * 100) : 0;
+
+        item.className = "scan-progress-item";
+        head.className = "scan-progress-head";
+        label.textContent = job.label;
+        count.textContent = job.passive ? "요청 시 생성" : `${done} / ${job.total} 완료`;
+        bar.className = "scan-progress-bar";
+        fill.className = "scan-progress-fill";
+        fill.style.width = `${Math.max(0, Math.min(100, percent))}%`;
+        meta.className = "scan-progress-meta";
+        meta.textContent = job.passive
+          ? "모바일 프리뷰는 모바일 화면에서 필요할 때 생성됩니다."
+          : `기존 캐시 사용 ${done}장 · 새로 스캔 필요 ${job.queue.size}장 · 실패 ${failed}`;
+
+        head.appendChild(label);
+        head.appendChild(count);
+        bar.appendChild(fill);
+        item.appendChild(head);
+        item.appendChild(bar);
+        item.appendChild(meta);
+        scanProgressList.appendChild(item);
+      });
+    }
+
+    function updateScanStatusUI(options = {}) {
+      const now = Date.now();
+
+      if (!options.force && now - scanManager.lastRenderedAt < SCAN_STATUS_RENDER_INTERVAL_MS) {
+        return;
+      }
+
+      const totals = getScanOverallTotals();
+      const status = getScanOverallStatus(totals);
+      scanManager.status = status;
+      scanManager.lastRenderedAt = now;
+      metadataScanLabel = getScanStatusBarText(status, totals);
+
+      if (scanTotalImages) {
+        scanTotalImages.textContent = `${selectedImageFiles.length}장`;
+      }
+
+      if (scanOverallStatus) {
+        scanOverallStatus.textContent = status;
+      }
+
+      if (scanCurrentFile) {
+        scanCurrentFile.textContent = scanManager.currentFile || "없음";
+        scanCurrentFile.title = scanManager.currentFile || "";
+      }
+
+      if (scanLastUpdated) {
+        scanLastUpdated.textContent = scanManager.lastProgressAt ? formatScanTime(scanManager.lastProgressAt) : "-";
+      }
+
+      renderScanProgressList();
+      updateScanControlButtons(status);
+
+      if (!options.skipStatusBar) {
+        updateStatusBar();
+      }
+    }
+
+    function markScanProgress(type, file, result = "done", error = null) {
+      const job = getScanJob(type);
+
+      if (!job || job.passive || !file) {
+        return;
+      }
+
+      const imageId = getImageId(file);
+
+      if (scanStatusRefreshing) {
+        if (result === "failed") {
+          job.failed.set(imageId, {
+            imageId,
+            fileName: getScanFileName(file),
+            message: error?.message || String(error || "스캔 실패"),
+            failedAt: Date.now()
+          });
+        } else {
+          job.done.add(imageId);
+          job.failed.delete(imageId);
+        }
+        job.queue.delete(imageId);
+        return;
+      }
+
+      job.currentFile = getScanFileName(file);
+      scanManager.currentType = type;
+      scanManager.currentFile = job.currentFile;
+      job.inProgress.delete(imageId);
+      job.queue.delete(imageId);
+
+      if (result === "failed") {
+        job.failed.set(imageId, {
+          imageId,
+          fileName: getScanFileName(file),
+          message: error?.message || String(error || "스캔 실패"),
+          failedAt: Date.now()
+        });
+      } else {
+        job.done.add(imageId);
+        job.failed.delete(imageId);
+      }
+
+      job.lastProgressAt = Date.now();
+      scanManager.lastProgressAt = job.lastProgressAt;
+      logScanManagerDebug("scan progress", { type, imageId, result, done: job.done.size, failed: job.failed.size, queued: job.queue.size });
+
+      if (!scanStatusRefreshing) {
+        updateScanStatusUI();
+      }
+    }
+
+    function invalidateScanCacheForFile(type, file) {
+      const imageId = getImageId(file);
+
+      if (type === "thumbnail") {
+        thumbnailUrlCache.delete(imageId);
+      }
+
+      if (type === "dimensions") {
+        imageSizeCache.delete(imageId);
+        imageDimensionCache.delete(imageId);
+        imageDimensionPromises.delete(imageId);
+        imageDimensionFailed.delete(imageId);
+        delete file.originalWidth;
+        delete file.originalHeight;
+      }
+
+      if (type === "metadata") {
+        modelCache.set(imageId, "스캔 전");
+        promptSearchCache.delete(imageId);
+        clearInfoCacheForImage(imageId);
+      }
+
+      const job = getScanJob(type);
+      if (job) {
+        job.done.delete(imageId);
+        job.failed.delete(imageId);
+      }
+    }
+
+    function enqueueScanJob(type, imageIds = selectedImageFiles.map(getImageId), options = {}) {
+      const job = getScanJob(type);
+      const fileMap = getScanCurrentFileMap();
+
+      if (!job || job.passive) {
+        return 0;
+      }
+
+      let added = 0;
+
+      imageIds.forEach((imageId) => {
+        const file = fileMap.get(imageId);
+
+        if (!file) {
+          logScanManagerDebug("skip scan: missing file", { type, imageId });
+          return;
+        }
+
+        if (options.invalidate) {
+          invalidateScanCacheForFile(type, file);
+        }
+
+        const cacheState = getScanCacheState(type, file);
+
+        if (cacheState.valid) {
+          logScanManagerDebug(`skip ${type}: valid cache`, { imageId, reason: cacheState.reason });
+          if (type === "thumbnail") {
+            logThumbnailCacheDebug("skip thumbnail: valid cache", { imageId, reason: cacheState.reason });
+          }
+          return;
+        }
+
+        if (job.inProgress.has(imageId)) {
+          logScanManagerDebug(`skip ${type}: already running`, { imageId });
+          if (type === "thumbnail") {
+            logThumbnailCacheDebug("skip thumbnail: already running", { imageId });
+          }
+          return;
+        }
+
+        if (job.queue.has(imageId)) {
+          logScanManagerDebug(`skip ${type}: already queued`, { imageId });
+          if (type === "thumbnail") {
+            logThumbnailCacheDebug("skip thumbnail: already queued", { imageId });
+          }
+          return;
+        }
+
+        logScanManagerDebug(`enqueue ${type}: ${cacheState.status}`, { imageId, reason: cacheState.reason });
+        if (type === "thumbnail") {
+          logThumbnailCacheDebug(`enqueue thumbnail: ${cacheState.status}`, { imageId, reason: cacheState.reason });
+        }
+        job.queue.set(imageId, file);
+        added += 1;
+      });
+
+      if (!options.silent) {
+        refreshScanManagerFromCurrentFiles();
+        updateScanStatusUI({ force: true });
+        logScanManagerDebug("enqueue scan job", { type, added, queued: job.queue.size });
+      }
+
+      return added;
+    }
+
+    async function runScanJob(type, file) {
+      if (type === "thumbnail") {
+        await prewarmThumbnail(file);
+        return true;
+      } else if (type === "dimensions") {
+        return Boolean(await ensureImageDimensionsLoaded(file));
+      } else if (type === "metadata") {
+        return prewarmMetadata(file);
+      }
+
+      return false;
+    }
+
+    async function processScanQueue() {
+      if (scanManager.running || scanManager.paused) {
+        updateScanStatusUI({ force: true });
+        return;
+      }
+
+      scanManager.running = true;
+
+      try {
+        while (!scanManager.paused) {
+          const job = SCAN_JOB_DEFINITIONS
+            .map((definition) => getScanJob(definition.type))
+            .find((candidate) => candidate && !candidate.passive && candidate.queue.size > 0);
+
+          if (!job) {
+            break;
+          }
+
+          const [imageId, file] = job.queue.entries().next().value;
+          job.queue.delete(imageId);
+          job.inProgress.add(imageId);
+          job.currentFile = getScanFileName(file);
+          scanManager.currentType = job.type;
+          scanManager.currentFile = job.currentFile;
+          updateScanStatusUI({ force: true });
+
+          try {
+            const succeeded = await runScanJob(job.type, file);
+
+            if (succeeded && (isScanJobDone(job.type, file) || job.type === "metadata")) {
+              markScanProgress(job.type, file, "done");
+            } else if (!job.failed.has(imageId)) {
+              markScanProgress(job.type, file, "failed", new Error("결과를 확인하지 못했습니다."));
+            }
+          } catch (error) {
+            markScanProgress(job.type, file, "failed", error);
+          }
+
+          await frameDelay();
+        }
+      } finally {
+        scanManager.running = false;
+        scanManager.currentType = "";
+        scanManager.currentFile = "";
+        updateScanStatusUI({ force: true });
+      }
+    }
+
+    function queueCurrentFilesForScan(types = ["thumbnail", "dimensions", "metadata"], options = {}) {
+      const imageIds = selectedImageFiles.map(getImageId);
+      let added = 0;
+
+      types.forEach((type) => {
+        added += enqueueScanJob(type, imageIds, options);
+      });
+
+      if (!scanManager.paused && added > 0) {
+        processScanQueue();
+      }
+
+      return added;
+    }
+
+    function pauseScanning() {
+      scanManager.paused = true;
+      stopBackgroundPreload();
+
+      if (orientationDimensionScanTimer) {
+        clearTimeout(orientationDimensionScanTimer);
+        orientationDimensionScanTimer = null;
+      }
+
+      updateScanStatusUI({ force: true });
+      countText.textContent = "스캔을 일시정지했습니다. 앱은 계속 사용할 수 있습니다.";
+    }
+
+    function resumeScanning() {
+      scanManager.paused = false;
+      scanManager.lastProgressAt = Date.now();
+      updateScanStatusUI({ force: true });
+      countText.textContent = "스캔을 재개했습니다.";
+      processScanQueue();
+      scheduleBackgroundPreload(250);
+      scheduleOrientationDimensionScan();
+    }
+
+    function rescanCurrentFolders(types = ["thumbnail", "dimensions", "metadata"]) {
+      if (selectedImageFiles.length === 0) {
+        countText.textContent = "재스캔할 이미지가 없습니다.";
+        return;
+      }
+
+      const added = queueCurrentFilesForScan(types, { invalidate: false });
+      countText.textContent = added > 0
+        ? `현재 열린 이미지 ${selectedImageFiles.length}장의 스캔을 다시 준비했습니다.`
+        : "재스캔할 새 항목이 없습니다.";
+      scheduleBackgroundPreload(250);
+    }
+
+    function rescanFailedItems() {
+      const failedByType = SCAN_JOB_DEFINITIONS
+        .filter((definition) => !definition.passive)
+        .map((definition) => ({
+          type: definition.type,
+          ids: [...getScanJob(definition.type).failed.keys()]
+        }))
+        .filter((item) => item.ids.length > 0);
+
+      if (failedByType.length === 0) {
+        countText.textContent = "다시 스캔할 실패 항목이 없습니다.";
+        return;
+      }
+
+      let added = 0;
+      failedByType.forEach((item) => {
+        const job = getScanJob(item.type);
+        item.ids.forEach((imageId) => job.failed.delete(imageId));
+        added += enqueueScanJob(item.type, item.ids);
+      });
+
+      countText.textContent = `실패 항목 ${added}개를 다시 스캔 queue에 넣었습니다.`;
+      processScanQueue();
+    }
+
+    async function cleanBrokenScanCache() {
+      const ok = confirm("깨진 스캔/캐시 데이터를 정리할까요?\n분류/태그/베스트/1군/2군/버림/웹훅/단축키/마지막 폴더 목록은 삭제되지 않습니다.");
+
+      if (!ok) {
+        return;
+      }
+
+      try {
+        if (window.imageTool?.clearMetadataCache) {
+          await window.imageTool.clearMetadataCache();
+        }
+
+        if (window.imageTool?.clearThumbnailCache) {
+          await window.imageTool.clearThumbnailCache();
+        }
+
+        if (window.imageTool?.clearMobilePreviewCache) {
+          await window.imageTool.clearMobilePreviewCache();
+        }
+      } catch (error) {
+        logScanManagerDebug("clear cache failed", { error: error?.message || String(error) });
+      }
+
+      infoCache.clear();
+      modelCache.clear();
+      promptSearchCache.clear();
+      imageSizeCache.clear();
+      imageDimensionCache.clear();
+      imageDimensionPromises.clear();
+      imageDimensionFailed.clear();
+      thumbnailUrlCache.clear();
+      selectedImageFiles.forEach((file) => {
+        const imageId = getImageId(file);
+        modelCache.set(imageId, "스캔 전");
+        delete file.originalWidth;
+        delete file.originalHeight;
+        clearInfoCacheForImage(imageId);
+      });
+
+      SCAN_JOB_DEFINITIONS.forEach((definition) => {
+        const job = getScanJob(definition.type);
+        job.done.clear();
+        job.failed.clear();
+        job.queue.clear();
+        job.inProgress.clear();
+      });
+
+      queueCurrentFilesForScan(["thumbnail", "dimensions", "metadata"], { invalidate: false });
+      renderModelFilter();
+      renderModelList();
+      renderGallery({ preserveScroll: true });
+      countText.textContent = "깨진 캐시를 정리했습니다. 분류/태그는 유지했고 필요한 항목은 다시 스캔합니다.";
     }
 
     function clearInfoCacheForImage(imageId) {
@@ -4577,6 +5971,7 @@
       }
 
       metadataInProgress.add(imageId);
+      let succeeded = true;
 
       try {
         const metadata = await analyzeFileMetadata(file);
@@ -4584,8 +5979,10 @@
         imageSizeCache.set(imageId, metadata.imageSize);
         syncImageDimensionsFromSizeText(file, metadata.imageSize, "metadata");
         promptSearchCache.set(imageId, buildMetadataSearchText(metadata));
+        updateSearchFieldsForFile(file, metadata);
         clearInfoCacheForImage(imageId);
         refreshMetadataDependentViews(file);
+        markScanProgress("metadata", file, "done");
       } catch (error) {
         logMetadataDebug("metadata read failed for image", {
           imageId,
@@ -4594,11 +5991,15 @@
         modelCache.set(imageId, "알 수 없음");
         imageSizeCache.set(imageId, "");
         promptSearchCache.set(imageId, "");
+        searchFieldCache.delete(imageId);
+        updateSearchFieldsForFile(file);
+        markScanProgress("metadata", file, "failed", error);
+        succeeded = false;
       } finally {
         metadataInProgress.delete(imageId);
       }
 
-      return true;
+      return succeeded;
     }
 
     async function prewarmThumbnail(file) {
@@ -4608,15 +6009,20 @@
         return;
       }
 
-      if (file.path && window.imageTool?.getThumbnailPath && !thumbnailUrlCache.has(imageId)) {
+      const originalPath = getOriginalFilePath(file);
+
+      if (originalPath && window.imageTool?.getThumbnailPath && !thumbnailUrlCache.has(imageId)) {
         thumbnailInProgress.add(imageId);
         try {
-          const thumbnailPath = await window.imageTool.getThumbnailPath(file);
+          const thumbnailPath = await window.imageTool.getThumbnailPath(getThumbnailCacheRequest(file));
 
           if (thumbnailPath) {
             thumbnailUrlCache.set(imageId, pathToFileUrl(thumbnailPath));
+            logThumbnailCacheDebug("thumbnail generated", { imageId, thumbnailPath });
+            markScanProgress("thumbnail", file, "done");
           }
-        } catch {
+        } catch (error) {
+          markScanProgress("thumbnail", file, "failed", error);
           // Thumbnail preloading is best-effort.
         } finally {
           thumbnailInProgress.delete(imageId);
@@ -4630,7 +6036,8 @@
     }
 
     async function runBackgroundPreload() {
-      if (backgroundPreloadBusy) {
+      if (backgroundPreloadBusy || scanManager.paused) {
+        updateScanStatusUI({ force: true });
         return;
       }
 
@@ -4654,7 +6061,7 @@
       let processed = 0;
 
       while (processed < 3 && backgroundPreloadIndex < backgroundPreloadFiles.length) {
-        if (runId !== backgroundPreloadRun || Date.now() - lastUserActivityAt < 600) {
+        if (scanManager.paused || runId !== backgroundPreloadRun || Date.now() - lastUserActivityAt < 600) {
           scheduleBackgroundPreload(1600);
           backgroundPreloadBusy = false;
           return;
@@ -4665,10 +6072,12 @@
         processed += 1;
         await prewarmThumbnail(file);
         await idleDelay();
+        await ensureImageDimensionsLoaded(file);
+        await idleDelay();
         const scannedMetadata = await prewarmMetadata(file);
 
         if (scannedMetadata) {
-          metadataScanDone += 1;
+          metadataScanDone = getScanJobDoneCount(getScanJob("metadata"));
           updateMetadataScanStatus();
         }
 
@@ -4709,6 +6118,9 @@
         best: getBest().includes(imageId),
         secondary: getSecondary().includes(imageId),
         rejected: getRejected().includes(imageId),
+        red: isRedMarked(file),
+        redFlag: hasRedFlag(file),
+        redOverride: hasRedOverride(file),
         sourceType: getSourceTypes()[imageId] || "work",
         tags: getImageTags(file)
       };
@@ -4719,6 +6131,8 @@
       const best = getBest().filter((item) => item !== imageId);
       const secondary = getSecondary().filter((item) => item !== imageId);
       const rejected = getRejected().filter((item) => item !== imageId);
+      const redFlags = getRedFlags().filter((item) => item !== imageId);
+      const redOverrides = getRedOverrides().filter((item) => item !== imageId);
 
       if (state.favorite) {
         favorites.push(imageId);
@@ -4739,10 +6153,20 @@
         rejected.push(imageId);
       }
 
+      if (state.redFlag || (state.red && !Object.prototype.hasOwnProperty.call(state, "redFlag"))) {
+        redFlags.push(imageId);
+      }
+
+      if (state.redOverride) {
+        redOverrides.push(imageId);
+      }
+
       saveFavorites(favorites);
       saveBest(best);
       saveSecondary(secondary);
       saveRejected(rejected);
+      saveRedFlags(redFlags);
+      saveRedOverrides(redOverrides);
 
       const sourceTypes = { ...getSourceTypes() };
       if (state.sourceType && state.sourceType !== "work") {
@@ -4819,6 +6243,12 @@
       imageDimensionCache.set(imageId, cachedDimensions);
       imageSizeCache.set(imageId, formatImageSizeValue(cachedDimensions));
       imageDimensionFailed.delete(imageId);
+      markScanProgress("dimensions", file, "done");
+
+      if (source !== "scan-cache-index" && window.imageTool?.setScanCacheDimensions) {
+        window.imageTool.setScanCacheDimensions(getScanCacheRequest(file), cachedDimensions).catch(() => {});
+      }
+
       return cachedDimensions;
     }
 
@@ -4929,6 +6359,7 @@
 
           if (!dimensions?.width || !dimensions?.height) {
             imageDimensionFailed.add(imageId);
+            markScanProgress("dimensions", file, "failed", new Error("해상도 확인 실패"));
             return null;
           }
 
@@ -5111,22 +6542,24 @@
     }
 
     function buildMetadataSearchText(metadata) {
-      return [
+      const promptData = getPromptDisplayDataFromMetadata(metadata);
+      return normalizeSearchText([
         metadata?.modelName,
-        metadata?.promptDisplayData?.finalPrompt,
-        metadata?.promptDisplayData?.rawWildcardPrompt,
-        metadata?.promptDisplayData?.negativePrompt,
+        promptData.finalPrompt,
+        promptData.rawWildcardPrompt,
+        promptData.partialWildcardPrompt,
+        promptData.negativePrompt,
+        formatPromptDisplayText(promptData),
+        getLoraSearchText(promptData),
         stripNoisyMetadataForSearch(metadata?.cleanMetadata)
-      ]
-        .filter(Boolean)
-        .join("\n")
-        .toLowerCase();
+      ].filter(Boolean).join("\n"));
     }
 
     async function cacheMetadataForSearch(file, metadata) {
       const imageId = getImageId(file);
       const searchText = buildMetadataSearchText(metadata);
       promptSearchCache.set(imageId, searchText);
+      updateSearchFieldsForFile(file, metadata);
 
       if (metadata && metadata.promptSearchVersion !== promptSearchVersion) {
         metadata.promptSearchText = searchText;
@@ -5152,6 +6585,16 @@
     }
 
     function metadataLooksUsable(metadata) {
+      const promptData = metadata?.promptDisplayData || {};
+      const finalPrompt = String(promptData.finalPrompt || "").trim();
+      const negativePrompt = String(promptData.negativePrompt || "").trim();
+      const hasNumericOnlyFinalPrompt = Boolean(finalPrompt) && /^[\d\s,.-]+$/.test(finalPrompt);
+      const hasLoraInNegativePrompt = /<lora:|(?:^|\s)lora\s*[:=]/i.test(negativePrompt);
+
+      if (hasNumericOnlyFinalPrompt || hasLoraInNegativePrompt) {
+        return false;
+      }
+
       return Boolean(
         metadata &&
         metadata.metadataCacheVersion === metadataCacheVersion &&
@@ -5220,6 +6663,7 @@
       result.promptSearchText = buildMetadataSearchText(result);
       result.promptSearchVersion = promptSearchVersion;
       promptSearchCache.set(imageId, result.promptSearchText);
+      updateSearchFieldsForFile(file, result);
 
       if (file.path && window.imageTool?.setMetadataCache) {
         await window.imageTool.setMetadataCache(file, result);
@@ -5255,6 +6699,8 @@
           imageSizeCache.set(imageId, item.value.imageSize || "");
           syncImageDimensionsFromSizeText(file, item.value.imageSize || "", "metadata-cache");
           promptSearchCache.set(imageId, buildMetadataSearchText(item.value));
+          updateSearchFieldsForFile(file, item.value);
+          markScanProgress("metadata", file, "done");
           changedCount += 1;
 
           if (index % 150 === 0) {
@@ -5272,20 +6718,133 @@
       }
     }
 
+    async function hydrateScanCacheIndex(files) {
+      if (!window.imageTool?.getScanCacheIndexBatch || files.length === 0) {
+        return false;
+      }
+
+      try {
+        const requestItems = files.map(getScanCacheRequest);
+        const cachedItems = await window.imageTool.getScanCacheIndexBatch(requestItems);
+        const fileMap = new Map(files.map((file) => [`${getOriginalFilePath(file)}|${Number(file.size || 0)}|${Number(file.lastModified || 0)}`, file]));
+        let metadataHitCount = 0;
+        let dimensionHitCount = 0;
+
+        cachedItems.forEach((item) => {
+          const file = fileMap.get(`${item.path}|${item.size}|${item.lastModified}`);
+
+          if (!file) {
+            return;
+          }
+
+          const imageId = getImageId(file);
+
+          if (item.dimensions?.ok && item.dimensions.width && item.dimensions.height) {
+            cacheImageDimensions(file, {
+              width: item.dimensions.width,
+              height: item.dimensions.height
+            }, item.dimensions.source || "scan-cache-index");
+            dimensionHitCount += 1;
+          }
+
+          if (metadataLooksUsable(item.metadata?.value)) {
+            const metadata = item.metadata.value;
+            modelCache.set(imageId, normalizeModelName(metadata.modelName) || "알 수 없음");
+            imageSizeCache.set(imageId, metadata.imageSize || imageSizeCache.get(imageId) || "");
+            syncImageDimensionsFromSizeText(file, metadata.imageSize || "", "scan-cache-index");
+            promptSearchCache.set(imageId, buildMetadataSearchText(metadata));
+            updateSearchFieldsForFile(file, metadata);
+            markScanProgress("metadata", file, "done");
+            metadataHitCount += 1;
+          }
+        });
+
+        if (metadataHitCount > 0) {
+          renderModelFilter();
+          renderModelList();
+          scheduleSearchResultRefresh();
+        }
+
+        logScanManagerDebug("scan cache index hydrated", {
+          fileCount: files.length,
+          dimensionHitCount,
+          metadataHitCount
+        });
+
+        return true;
+      } catch (error) {
+        logScanManagerDebug("scan cache index hydrate failed", { error: error?.message || String(error) });
+        return false;
+      }
+    }
+
+    async function hydrateThumbnailCacheFromDisk(files) {
+      if (!window.imageTool?.getThumbnailCacheStatusBatch || files.length === 0) {
+        return;
+      }
+
+      const thumbnailJob = getScanJob("thumbnail");
+      const chunkSize = 500;
+
+      try {
+        for (let start = 0; start < files.length; start += chunkSize) {
+          const chunk = files.slice(start, start + chunkSize);
+          const requestItems = chunk.map(getThumbnailCacheRequest);
+          const statusItems = await window.imageTool.getThumbnailCacheStatusBatch(requestItems);
+          const fileMap = new Map(chunk.map((file) => [`${file.path}|${file.size}|${file.lastModified}`, file]));
+
+          statusItems.forEach((item) => {
+            if (!item?.ok || !item.cachePath) {
+              logThumbnailCacheDebug("thumbnail cache miss", {
+                path: item?.path,
+                status: item?.status,
+                reason: item?.reason
+              });
+              return;
+            }
+
+            const file = fileMap.get(`${item.path}|${item.size}|${item.lastModified}`);
+
+            if (!file) {
+              return;
+            }
+
+            const imageId = getImageId(file);
+            thumbnailUrlCache.set(imageId, pathToFileUrl(item.cachePath));
+            thumbnailJob.done.add(imageId);
+            thumbnailJob.failed.delete(imageId);
+            if (item.dimensions?.width && item.dimensions?.height) {
+              cacheImageDimensions(file, item.dimensions, item.dimensions.source || "thumbnail-cache");
+            }
+            logThumbnailCacheDebug("thumbnail cache hit", { imageId, cachePath: item.cachePath });
+          });
+
+          if (start % 1000 === 0) {
+            await idleDelay();
+          }
+        }
+      } catch (error) {
+        logScanManagerDebug("thumbnail cache hydrate failed", { error: error?.message || String(error) });
+      }
+    }
+
     async function prepareFilesBeforeUse(files) {
       if (files.length === 0) {
         return;
       }
 
       updateLoadingText("저장된 정보를 확인하는 중...", 0, files.length);
-      await hydrateMetadataFromCache(files);
+      const usedScanCacheIndex = await hydrateScanCacheIndex(files);
+      if (!usedScanCacheIndex) {
+        await hydrateMetadataFromCache(files);
+      }
+      await hydrateThumbnailCacheFromDisk(files);
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       for (let index = 0; index < files.length; index += 1) {
         const file = files[index];
-        const imageId = getImageId(file);
-        const hasMetadata = modelCache.has(imageId) && modelCache.get(imageId) !== "스캔 전";
-        const hasThumbnail = thumbnailUrlCache.has(imageId);
+        const hasMetadata = isScanJobDone("metadata", file);
+        const hasThumbnail = isScanJobDone("thumbnail", file);
 
         if (!hasMetadata || !hasThumbnail) {
           await prewarmFile(file);
@@ -6140,6 +7699,98 @@
       return parts.join("\n\n");
     }
 
+    function escapeHtml(value) {
+      return String(value || "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    function escapeRegExp(value) {
+      return String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+
+    function getSearchHighlightTerms() {
+      if (!searchQuery.trim()) {
+        return [];
+      }
+
+      return normalizeSearchParts(searchQuery)
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .sort((a, b) => b.length - a.length);
+    }
+
+    function shouldHighlightSearchField(fieldName) {
+      if (!searchQuery.trim()) {
+        return false;
+      }
+
+      if (fieldName === "none") {
+        return false;
+      }
+
+      const scope = getSearchScope();
+      return scope === "all" || scope === fieldName;
+    }
+
+    function highlightSearchTerm(text, fieldName = "all") {
+      const sourceText = String(text || "");
+
+      if (!shouldHighlightSearchField(fieldName)) {
+        return escapeHtml(sourceText);
+      }
+
+      const terms = getSearchHighlightTerms();
+      if (terms.length === 0) {
+        return escapeHtml(sourceText);
+      }
+
+      const regex = new RegExp(terms.map(escapeRegExp).join("|"), "gi");
+      let lastIndex = 0;
+      let html = "";
+
+      sourceText.replace(regex, (match, offset) => {
+        html += escapeHtml(sourceText.slice(lastIndex, offset));
+        html += `<mark class="search-highlight">${escapeHtml(match)}</mark>`;
+        lastIndex = offset + match.length;
+        return match;
+      });
+
+      html += escapeHtml(sourceText.slice(lastIndex));
+      return html;
+    }
+
+    function setHighlightedText(element, text, fieldName = "none") {
+      const value = String(text || "");
+      element.dataset.fullText = value;
+      element.dataset.searchField = fieldName;
+
+      if (!searchQuery.trim()) {
+        element.textContent = value;
+        return;
+      }
+
+      element.innerHTML = highlightSearchTerm(value, fieldName);
+    }
+
+    function refreshFullscreenSearchHighlights() {
+      if (!fullscreenViewer.classList.contains("is-open")) {
+        return;
+      }
+
+      fullscreenFileInfo.querySelectorAll(".info-field-value").forEach((node) => {
+        setHighlightedText(node, node.dataset.fullText || node.textContent || "", node.dataset.searchField || "none");
+      });
+      setHighlightedText(
+        fullscreenPromptSummary,
+        fullscreenPromptSummary.dataset.fullText || fullscreenPromptSummary.textContent || "",
+        "prompt"
+      );
+    }
+
     async function getPromptDisplayData(file) {
       const metadata = await analyzeFileMetadata(file);
       return getPromptDisplayDataFromMetadata(metadata);
@@ -6292,8 +7943,10 @@
 
       row.className = "info-field";
       labelNode.className = "info-field-label";
+      valueNode.className = "info-field-value";
+      valueNode.dataset.searchField = options.searchField || "none";
       labelNode.textContent = label;
-      valueNode.textContent = value || "알 수 없음";
+      setHighlightedText(valueNode, value || "알 수 없음", options.searchField || "none");
       if (options.title) {
         valueNode.title = options.title;
       }
@@ -6311,7 +7964,8 @@
         const pre = document.createElement("pre");
         details.className = "info-metadata";
         summary.textContent = title;
-        pre.textContent = text;
+        pre.className = "info-field-value";
+        setHighlightedText(pre, text, options.searchField || "prompt");
         details.appendChild(summary);
         details.appendChild(pre);
         parent.appendChild(details);
@@ -6324,7 +7978,8 @@
       block.className = "info-metadata";
       heading.className = "info-field-label";
       heading.textContent = title;
-      pre.textContent = text;
+      pre.className = "info-field-value";
+      setHighlightedText(pre, text, options.searchField || "prompt");
       block.appendChild(heading);
       block.appendChild(pre);
       parent.appendChild(block);
@@ -6347,16 +8002,17 @@
       basicTitle.className = "info-section-title";
       basicTitle.textContent = "이미지 정보";
       basicSection.appendChild(basicTitle);
-      appendInfoField(basicSection, "파일명", file.name);
-      appendInfoField(basicSection, "원본 폴더", getSourceFolderName(file), { title: getSourceFolder(file) });
-      appendInfoField(basicSection, "경로", file.relativePath || file.webkitRelativePath || file.name);
-      appendInfoField(basicSection, "원본", getOriginalFilePath(file));
+      appendInfoField(basicSection, "파일명", file.name, { searchField: "fileName" });
+      appendInfoField(basicSection, "원본 폴더", getSourceFolderName(file), { title: getSourceFolder(file), searchField: "path" });
+      appendInfoField(basicSection, "경로", file.relativePath || file.webkitRelativePath || file.name, { searchField: "path" });
+      appendInfoField(basicSection, "원본", getOriginalFilePath(file), { searchField: "path" });
       appendInfoField(basicSection, "종류", file.type || "알 수 없음");
       appendInfoField(basicSection, "용량", formatBytes(file.size));
       appendInfoField(basicSection, "해상도", formatImageResolutionDetail(metadata.imageSize));
       appendInfoField(basicSection, "비율", getImageOrientationLabel(file));
       appendInfoField(basicSection, "수정일", formatDate(file.lastModified));
-      appendInfoField(basicSection, "모델", metadata.modelName);
+      appendInfoField(basicSection, "모델", metadata.modelName, { searchField: "model" });
+      appendInfoField(basicSection, "Red", isRedMarked(file) ? "켜짐" : "꺼짐");
 
       promptSection.className = "info-section";
       promptTitle.className = "info-section-title";
@@ -6366,7 +8022,7 @@
       appendPromptInfoBlock(promptSection, "와카 원본", promptData.rawWildcardPrompt || "없음");
       appendPromptInfoBlock(promptSection, "Negative Prompt", promptData.negativePrompt || "없음");
       if (promptData.loras?.length) {
-        appendPromptInfoBlock(promptSection, "LoRA", formatLoraInfo(promptData.loras), { collapsed: true });
+        appendPromptInfoBlock(promptSection, "LoRA", formatLoraInfo(promptData.loras), { collapsed: true, searchField: "lora" });
       }
 
       metadataDetails.className = "info-metadata";
@@ -6582,7 +8238,7 @@
 
       const state = getClassificationState(file);
       badge.textContent = state.label;
-      badge.classList.remove("is-favorite", "is-secondary", "is-rejected", "is-unclassified");
+      badge.classList.remove("is-favorite", "is-secondary", "is-rejected", "is-unclassified", "is-red");
       badge.classList.add(state.className);
     }
 
@@ -6593,7 +8249,8 @@
         best: getBest().includes(imageId),
         favorite: getFavorites().includes(imageId),
         secondary: getSecondary().includes(imageId),
-        rejected: getRejected().includes(imageId)
+        rejected: getRejected().includes(imageId),
+        red: isRedMarked(file)
       };
     }
 
@@ -6618,6 +8275,10 @@
         badges.push({ type: "rejected", label: "버림", active: flags.rejected });
       }
 
+      if (options.includeRed) {
+        badges.push({ type: "red", label: "Red", active: flags.red });
+      }
+
       container.innerHTML = "";
       badges.forEach((badgeInfo) => {
         const badge = document.createElement(options.clickable ? "button" : "span");
@@ -6632,7 +8293,11 @@
           badge.addEventListener("click", (event) => {
             event.preventDefault();
             event.stopPropagation();
-            classifySingleFileFromBadge(file, badgeInfo.type);
+            if (badgeInfo.type === "red") {
+              toggleRedForFiles(getTagTargetFiles(file));
+            } else {
+              classifySingleFileFromBadge(file, badgeInfo.type);
+            }
           });
         }
 
@@ -6649,8 +8314,51 @@
         return;
       }
 
-      renderClassificationBadges(viewerClassificationBadges, file, { clickable: true, includeBest: true, includeRejected: true });
-      renderClassificationBadges(fullscreenPanelClassificationBadges, file, { clickable: true, includeBest: true, includeRejected: true });
+      renderClassificationBadges(viewerClassificationBadges, file, { clickable: true, includeBest: true, includeRejected: true, includeRed: true });
+      renderClassificationBadges(fullscreenPanelClassificationBadges, file, { clickable: true, includeBest: true, includeRejected: true, includeRed: true });
+    }
+
+    function toggleRedForFiles(files) {
+      const targetFiles = files.filter(Boolean);
+
+      if (targetFiles.length === 0) {
+        return false;
+      }
+
+      const beforeStates = targetFiles.map(getImageState);
+      const redFlags = new Set(getRedFlags());
+      const redOverrides = new Set(getRedOverrides());
+      const shouldSet = targetFiles.some((file) => !isRedMarked(file));
+
+      targetFiles.forEach((file) => {
+        const imageId = getImageId(file);
+
+        if (shouldSet) {
+          redFlags.add(imageId);
+          redOverrides.delete(imageId);
+        } else {
+          redFlags.delete(imageId);
+          redOverrides.add(imageId);
+        }
+      });
+
+      saveRedFlags([...redFlags]);
+      saveRedOverrides([...redOverrides]);
+      updateSearchFieldsForFiles(targetFiles);
+      rememberBatchAction(beforeStates, targetFiles.map(getImageState), {
+        actionType: "red",
+        affectedImageIds: targetFiles.map(getImageId)
+      });
+      targetFiles.forEach(refreshClassificationSurfaces);
+
+      if (showOnlyRed || hideRed || searchQuery.trim()) {
+        renderGallery({ preserveScroll: true, ensureImageId: getImageId(targetFiles[0]) });
+      } else {
+        updateStats();
+        updateStatusBar();
+      }
+
+      return shouldSet;
     }
 
     function toggleBest(file, shouldRemember = true) {
@@ -7053,6 +8761,19 @@
           classButtons.appendChild(button);
         });
 
+        const redButton = document.createElement("button");
+        redButton.className = "filter-button";
+        redButton.type = "button";
+        redButton.textContent = "Red";
+        redButton.classList.toggle("is-active", isRedMarked(file));
+        redButton.classList.toggle("is-active-rejected", isRedMarked(file));
+        redButton.addEventListener("click", (event) => {
+          event.stopPropagation();
+          toggleRedForFiles([file]);
+          renderCompareView();
+        });
+        classButtons.appendChild(redButton);
+
         if (tags.length === 0) {
           const emptyTag = document.createElement("span");
           emptyTag.className = "compare-tag";
@@ -7155,7 +8876,7 @@
       setFullscreenZoom(1);
       fullscreenImage.src = getImageUrl(file);
       fullscreenImage.alt = file.name;
-      renderClassificationBadges(fullscreenPanelClassificationBadges, file, { clickable: true, includeBest: true, includeRejected: true });
+      renderClassificationBadges(fullscreenPanelClassificationBadges, file, { clickable: true, includeBest: true, includeRejected: true, includeRed: true });
       syncSourceTypeControls(file);
       fullscreenSourceTypeSelect.disabled = false;
       renderFullscreenTagButtons(file);
@@ -7164,11 +8885,12 @@
 
     function renderFullscreenFileInfo(file, metadata = null) {
       fullscreenFileInfo.innerHTML = "";
-      appendInfoField(fullscreenFileInfo, "파일명", file.name);
-      appendInfoField(fullscreenFileInfo, "원본 폴더", getSourceFolderName(file), { title: getSourceFolder(file) });
-      appendInfoField(fullscreenFileInfo, "모델", metadata?.modelName || getFileModel(file));
+      appendInfoField(fullscreenFileInfo, "파일명", file.name, { searchField: "fileName" });
+      appendInfoField(fullscreenFileInfo, "원본 폴더", getSourceFolderName(file), { title: getSourceFolder(file), searchField: "path" });
+      appendInfoField(fullscreenFileInfo, "모델", metadata?.modelName || getFileModel(file), { searchField: "model" });
       appendInfoField(fullscreenFileInfo, "해상도", formatImageResolutionDetail(metadata?.imageSize || getFileImageSize(file) || "스캔 전"));
       appendInfoField(fullscreenFileInfo, "비율", getImageOrientationLabel(file));
+      appendInfoField(fullscreenFileInfo, "Red", isRedMarked(file) ? "켜짐" : "꺼짐");
       fullscreenFileInfo.dataset.fullText = fullscreenFileInfo.textContent || "";
     }
 
@@ -7176,8 +8898,7 @@
       renderFullscreenFileInfo(file);
       const promptRequestId = fullscreenPromptRequestId + 1;
       fullscreenPromptRequestId = promptRequestId;
-      fullscreenPromptSummary.textContent = "메타데이터 읽는 중";
-      fullscreenPromptSummary.dataset.fullText = fullscreenPromptSummary.textContent;
+      setHighlightedText(fullscreenPromptSummary, "메타데이터 읽는 중", "prompt");
       analyzeFileMetadata(file)
         .then((metadata) => {
           if (promptRequestId !== fullscreenPromptRequestId || visibleImageFiles[currentImageIndex] !== file) {
@@ -7189,11 +8910,11 @@
           imageSizeCache.set(imageId, metadata.imageSize);
           syncImageDimensionsFromSizeText(file, metadata.imageSize, "fullscreen-metadata");
           promptSearchCache.set(imageId, buildMetadataSearchText(metadata));
+          updateSearchFieldsForFile(file, metadata);
           renderFullscreenFileInfo(file, metadata);
           const promptData = getPromptDisplayDataFromMetadata(metadata);
           const promptText = formatPromptDisplayText(promptData);
-          fullscreenPromptSummary.textContent = promptText;
-          fullscreenPromptSummary.dataset.fullText = promptText;
+          setHighlightedText(fullscreenPromptSummary, promptText, "prompt");
         })
         .catch(() => {
           if (promptRequestId !== fullscreenPromptRequestId || visibleImageFiles[currentImageIndex] !== file) {
@@ -7201,8 +8922,7 @@
           }
 
           const fallbackText = promptSearchCache.get(getImageId(file)) || "프롬프트를 읽지 못했어요.";
-          fullscreenPromptSummary.textContent = fallbackText;
-          fullscreenPromptSummary.dataset.fullText = fallbackText;
+          setHighlightedText(fullscreenPromptSummary, fallbackText, "prompt");
         });
     }
 
@@ -7335,6 +9055,18 @@
       return hasTag(file, "red");
     }
 
+    function hasRedFlag(file) {
+      return getRedFlags().includes(getImageId(file));
+    }
+
+    function hasRedOverride(file) {
+      return getRedOverrides().includes(getImageId(file));
+    }
+
+    function isRedMarked(file) {
+      return hasRedFlag(file) || (hasRedTag(file) && !hasRedOverride(file));
+    }
+
     function matchesTagFilter(file) {
       if (selectedTags.size === 0) {
         return true;
@@ -7348,7 +9080,7 @@
     }
 
     function matchesRedOnlyFilter(file) {
-      return !showOnlyRed || hasRedTag(file);
+      return !showOnlyRed || isRedMarked(file);
     }
 
     function selectedTagsIncludeRed() {
@@ -7362,40 +9094,343 @@
       }
     }
 
-    function normalizeSearchText(value) {
-      return String(value || "")
+    function normalizeSearchParts(value) {
+      const raw = String(value || "")
         .toLowerCase()
+        .replace(/\s+/g, " ")
+        .trim();
+      const separated = raw
         .replace(/[#_,./\\()[\]{}:;|+-]+/g, " ")
         .replace(/\s+/g, " ")
         .trim();
+      return [...new Set([raw, separated].filter(Boolean))];
+    }
+
+    function normalizeSearchText(value) {
+      return normalizeSearchParts(value).join(" ");
+    }
+
+    function getSearchQueryVariants() {
+      return normalizeSearchParts(searchQuery);
     }
 
     function getSearchTokens() {
-      return normalizeSearchText(searchQuery)
-        .split(" ")
-        .filter(Boolean);
+      return getSearchQueryVariants();
     }
 
-    function fileMatchesSearch(file) {
-      const tokens = getSearchTokens();
+    function isValidSearchScope(scope) {
+      return ["all", "fileName", "tags", "prompt", "model", "lora", "path"].includes(scope);
+    }
 
-      if (tokens.length === 0) {
+    function getSearchScope() {
+      return isValidSearchScope(selectedSearchScope) ? selectedSearchScope : "all";
+    }
+
+    const searchPerformanceStats = {
+      matchesSearchCalls: 0,
+      matchesSearchMs: 0,
+      buildSearchFieldsCalls: 0,
+      buildSearchFieldsMs: 0,
+      applyFilterMs: 0,
+      renderGalleryMs: 0,
+      renderGalleryCalls: 0,
+      lastLogAt: 0
+    };
+
+    function recordSearchPerformance(metric, duration = 0) {
+      if (!DEBUG_SEARCH_PERFORMANCE) {
+        return;
+      }
+
+      searchPerformanceStats[metric] = (searchPerformanceStats[metric] || 0) + duration;
+    }
+
+    function incrementSearchPerformance(metric) {
+      if (!DEBUG_SEARCH_PERFORMANCE) {
+        return;
+      }
+
+      searchPerformanceStats[metric] = (searchPerformanceStats[metric] || 0) + 1;
+    }
+
+    function logSearchPerformance(reason, extra = {}) {
+      if (!DEBUG_SEARCH_PERFORMANCE) {
+        return;
+      }
+
+      const now = performance.now();
+      if (now - searchPerformanceStats.lastLogAt < 1000 && !extra.force) {
+        return;
+      }
+
+      searchPerformanceStats.lastLogAt = now;
+      console.debug("[search-performance]", {
+        reason,
+        query: searchQuery,
+        scope: getSearchScope(),
+        matchesSearchCalls: searchPerformanceStats.matchesSearchCalls,
+        matchesSearchMs: Number(searchPerformanceStats.matchesSearchMs.toFixed(2)),
+        buildSearchFieldsCalls: searchPerformanceStats.buildSearchFieldsCalls,
+        buildSearchFieldsMs: Number(searchPerformanceStats.buildSearchFieldsMs.toFixed(2)),
+        applyFilterMs: Number(searchPerformanceStats.applyFilterMs.toFixed(2)),
+        renderGalleryCalls: searchPerformanceStats.renderGalleryCalls,
+        renderGalleryMs: Number(searchPerformanceStats.renderGalleryMs.toFixed(2)),
+        ...extra
+      });
+
+      searchPerformanceStats.matchesSearchCalls = 0;
+      searchPerformanceStats.matchesSearchMs = 0;
+      searchPerformanceStats.buildSearchFieldsCalls = 0;
+      searchPerformanceStats.buildSearchFieldsMs = 0;
+      searchPerformanceStats.applyFilterMs = 0;
+      searchPerformanceStats.renderGalleryCalls = 0;
+      searchPerformanceStats.renderGalleryMs = 0;
+    }
+
+    function getLoraSearchText(promptData = {}) {
+      return [
+        ...(promptData.loras || []).flatMap((lora) => [
+          lora?.name,
+          normalizeModelName(lora?.name),
+          lora?.strengthModel,
+          lora?.strengthClip
+        ]),
+        formatLoraInfo(promptData.loras || [])
+      ].filter(Boolean).join("\n");
+    }
+
+    function buildMetadataSearchFields(metadata) {
+      const promptData = getPromptDisplayDataFromMetadata(metadata);
+      const promptText = [
+        promptData.finalPrompt,
+        promptData.rawWildcardPrompt,
+        promptData.partialWildcardPrompt,
+        promptData.negativePrompt,
+        formatPromptDisplayText(promptData),
+        stripNoisyMetadataForSearch(metadata?.cleanMetadata)
+      ].filter(Boolean).join("\n");
+      const loraText = getLoraSearchText(promptData);
+      const modelText = [
+        metadata?.modelName,
+        promptData.modelName,
+        normalizeModelName(metadata?.modelName)
+      ].filter(Boolean).join("\n");
+
+      return {
+        prompt: promptText,
+        model: modelText,
+        lora: loraText
+      };
+    }
+
+    function buildSearchFieldsForFile(file) {
+      const searchBuildStartedAt = DEBUG_SEARCH_PERFORMANCE ? performance.now() : 0;
+      const imageId = getImageId(file);
+      const previousFields = searchFieldCache.get(imageId) || {};
+      const metadataRawFields = previousFields.raw || {};
+      const pathText = [
+        getOriginalFilePath(file),
+        file.fullPath,
+        file.path,
+        file.relativePath,
+        file.webkitRelativePath,
+        getSourceFolder(file),
+        getSourceFolderName(file)
+      ].filter(Boolean).join("\n");
+      const rawFields = {
+        fileName: [file.name, getPathName(file.path || "")].filter(Boolean).join("\n"),
+        tags: [getImageTags(file).join("\n"), isRedMarked(file) ? "Red red" : ""].filter(Boolean).join("\n"),
+        prompt: metadataRawFields.prompt || promptSearchCache.get(imageId) || "",
+        model: [getFileModel(file), metadataRawFields.model].filter(Boolean).join("\n"),
+        lora: metadataRawFields.lora || "",
+        path: pathText
+      };
+      rawFields.all = [
+        rawFields.fileName,
+        rawFields.tags,
+        rawFields.prompt,
+        rawFields.model,
+        rawFields.lora,
+        rawFields.path
+      ].filter(Boolean).join("\n");
+
+      const fields = {
+        raw: rawFields,
+        fileName: normalizeSearchText(rawFields.fileName),
+        tags: normalizeSearchText(rawFields.tags),
+        prompt: normalizeSearchText(rawFields.prompt),
+        model: normalizeSearchText(rawFields.model),
+        lora: normalizeSearchText(rawFields.lora),
+        path: normalizeSearchText(rawFields.path),
+        all: normalizeSearchText(rawFields.all),
+        metadataReady: promptSearchCache.has(imageId)
+      };
+
+      file.searchFields = fields;
+      searchFieldCache.set(imageId, fields);
+      if (DEBUG_SEARCH_PERFORMANCE) {
+        incrementSearchPerformance("buildSearchFieldsCalls");
+        recordSearchPerformance("buildSearchFieldsMs", performance.now() - searchBuildStartedAt);
+      }
+      return fields;
+    }
+
+    function updateSearchFieldsForFile(file, metadata = null) {
+      if (!file) {
+        return null;
+      }
+
+      const imageId = getImageId(file);
+      const previousFields = searchFieldCache.get(imageId) || {};
+
+      if (metadata) {
+        const metadataFields = buildMetadataSearchFields(metadata);
+        previousFields.raw = {
+          ...(previousFields.raw || {}),
+          prompt: metadataFields.prompt,
+          model: metadataFields.model,
+          lora: metadataFields.lora
+        };
+        searchFieldCache.set(imageId, previousFields);
+        promptSearchCache.set(imageId, normalizeSearchText(metadataFields.prompt));
+        scheduleSearchResultRefresh();
+      }
+
+      return buildSearchFieldsForFile(file);
+    }
+
+    function updateSearchFieldsForFiles(files) {
+      files.forEach((file) => updateSearchFieldsForFile(file));
+    }
+
+    function getCachedSearchFieldsForFile(file) {
+      if (!file) {
+        return null;
+      }
+
+      const imageId = getImageId(file);
+      return file.searchFields || searchFieldCache.get(imageId) || null;
+    }
+
+    function fileMatchesSearch(file, options = {}) {
+      if (!searchQuery.trim()) {
         return true;
       }
 
-      const searchableText = [
-        file.name,
-        file.relativePath,
-        file.webkitRelativePath,
-        getFileModel(file),
-        promptSearchCache.get(getImageId(file)),
-        ...getImageTags(file)
-      ]
-        .filter(Boolean)
-        .join(" ");
-      const normalizedText = normalizeSearchText(searchableText);
+      const searchMatchStartedAt = DEBUG_SEARCH_PERFORMANCE ? performance.now() : 0;
+      const queryVariants = options.queryVariants || getSearchQueryVariants();
+      if (queryVariants.length === 0) {
+        return true;
+      }
 
-      return tokens.every((token) => normalizedText.includes(token));
+      const scope = options.scope || getSearchScope();
+      const fields = getCachedSearchFieldsForFile(file);
+
+      if (!fields) {
+        if (DEBUG_SEARCH_INDEX && options.logMatch) {
+          console.debug("[search-index] missing searchFields", {
+            imageId: getImageId(file),
+            query: searchQuery,
+            scope
+          });
+        }
+        if (DEBUG_SEARCH_PERFORMANCE) {
+          incrementSearchPerformance("matchesSearchCalls");
+          recordSearchPerformance("matchesSearchMs", performance.now() - searchMatchStartedAt);
+        }
+        return false;
+      }
+
+      const target = fields[scope] || fields.all || "";
+      const matched = queryVariants.some((query) => target.includes(query));
+
+      if (DEBUG_SEARCH_INDEX && matched && options.logMatch) {
+        const matchedFields = scope === "all"
+          ? ["fileName", "tags", "prompt", "model", "lora", "path"].filter((field) =>
+            queryVariants.some((query) => fields[field]?.includes(query))
+          )
+          : [scope];
+        console.debug("[search-index] matched", {
+          imageId: getImageId(file),
+          query: searchQuery,
+          normalizedQuery: queryVariants,
+          scope,
+          matchedFields
+        });
+      }
+
+      if (DEBUG_SEARCH_PERFORMANCE) {
+        incrementSearchPerformance("matchesSearchCalls");
+        recordSearchPerformance("matchesSearchMs", performance.now() - searchMatchStartedAt);
+      }
+
+      return matched;
+    }
+
+    function searchScopeNeedsMetadata() {
+      return ["all", "prompt", "model", "lora"].includes(getSearchScope());
+    }
+
+    function logSearchIndexSummary() {
+      if (!DEBUG_SEARCH_INDEX) {
+        return;
+      }
+
+      const queryVariants = getSearchQueryVariants();
+      const metadataReadyCount = selectedImageFiles.filter((file) => promptSearchCache.has(getImageId(file))).length;
+      const matchedCount = queryVariants.length === 0
+        ? selectedImageFiles.length
+        : selectedImageFiles.filter((file) => fileMatchesSearch(file)).length;
+
+      console.debug("[search-index] summary", {
+        rawQuery: searchQuery,
+        normalizedQuery: queryVariants,
+        selectedScope: getSearchScope(),
+        totalImageCount: selectedImageFiles.length,
+        matchedCount,
+        metadataReadyCount,
+        metadataPendingCount: selectedImageFiles.length - metadataReadyCount
+      });
+    }
+
+    function createSearchDiagnosticsText(file) {
+      const queryVariants = getSearchQueryVariants();
+      const fields = updateSearchFieldsForFile(file);
+      const includesField = (fieldName) => queryVariants.length > 0 &&
+        queryVariants.some((query) => fields[fieldName]?.includes(query));
+      const finalMatch = fileMatchesSearch(file);
+
+      return [
+        `fileName: ${file.name || ""}`,
+        `selected scope: ${getSearchScope()}`,
+        `current query: ${searchQuery}`,
+        `normalized query: ${queryVariants.join(" | ")}`,
+        `fileName includes: ${includesField("fileName")}`,
+        `tags includes: ${includesField("tags")}`,
+        `prompt includes: ${includesField("prompt")}`,
+        `model includes: ${includesField("model")}`,
+        `lora includes: ${includesField("lora")}`,
+        `path includes: ${includesField("path")}`,
+        `final match: ${finalMatch}`,
+        "",
+        "[raw fileName]",
+        fields.raw?.fileName || "",
+        "",
+        "[raw tags]",
+        fields.raw?.tags || "",
+        "",
+        "[raw prompt]",
+        fields.raw?.prompt || "",
+        "",
+        "[raw model]",
+        fields.raw?.model || "",
+        "",
+        "[raw lora]",
+        fields.raw?.lora || "",
+        "",
+        "[raw path]",
+        fields.raw?.path || ""
+      ].join("\n");
     }
 
     function schedulePromptSearchScan() {
@@ -7404,7 +9439,7 @@
         promptSearchScanTimer = null;
       }
 
-      if (getSearchTokens().length === 0) {
+      if (getSearchTokens().length === 0 || !searchScopeNeedsMetadata()) {
         promptSearchScanRun += 1;
         return;
       }
@@ -7421,9 +9456,27 @@
 
       searchRenderTimer = setTimeout(() => {
         renderGallery();
+        logSearchIndexSummary();
         schedulePromptSearchScan();
+        refreshFullscreenSearchHighlights();
         searchRenderTimer = null;
-      }, 170);
+      }, SEARCH_INPUT_DEBOUNCE_MS);
+    }
+
+    function scheduleSearchResultRefresh() {
+      if (!searchQuery.trim()) {
+        return;
+      }
+
+      if (searchResultRefreshTimer) {
+        clearTimeout(searchResultRefreshTimer);
+      }
+
+      searchResultRefreshTimer = setTimeout(() => {
+        renderGallery({ preserveScroll: true });
+        logSearchIndexSummary();
+        searchResultRefreshTimer = null;
+      }, SEARCH_METADATA_REFRESH_DEBOUNCE_MS);
     }
 
     async function scanPromptSearchMetadata() {
@@ -7431,14 +9484,14 @@
       promptSearchScanRun = runId;
       const tokens = getSearchTokens();
 
-      if (tokens.length === 0 || selectedImageFiles.length === 0) {
+      if (tokens.length === 0 || selectedImageFiles.length === 0 || !searchScopeNeedsMetadata()) {
         return;
       }
 
       let scannedCount = 0;
 
       for (let index = 0; index < selectedImageFiles.length; index += 1) {
-        if (promptSearchScanRun !== runId || getSearchTokens().length === 0) {
+        if (promptSearchScanRun !== runId || getSearchTokens().length === 0 || !searchScopeNeedsMetadata()) {
           return;
         }
 
@@ -7456,19 +9509,21 @@
           syncImageDimensionsFromSizeText(file, metadata.imageSize, "prompt-search-metadata");
         } catch {
           promptSearchCache.set(imageId, "");
+          searchFieldCache.delete(imageId);
+          updateSearchFieldsForFile(file);
         }
 
         scannedCount += 1;
 
         if (scannedCount % 40 === 0) {
           countText.textContent = `프롬프트 검색 준비 중... ${index + 1} / ${selectedImageFiles.length}`;
-          renderGallery({ preserveScroll: true });
+          scheduleSearchResultRefresh();
           await new Promise((resolve) => setTimeout(resolve, 16));
         }
       }
 
       if (promptSearchScanRun === runId && getSearchTokens().length > 0) {
-        renderGallery({ preserveScroll: true });
+        scheduleSearchResultRefresh();
       }
     }
 
@@ -7513,6 +9568,7 @@
 
       if (changedCount > 0) {
         saveTags(tags);
+        updateSearchFieldsForFiles(files);
       }
 
       return changedCount;
@@ -7721,6 +9777,8 @@
       applyTheme(localStorage.getItem(themeKey) || "light");
       renderShortcutSettings();
       renderShortcutGuide();
+      renderFolderManagementLists();
+      updateScanStatusUI({ force: true });
       refreshMobileShareStatus();
       document.body.classList.add("settings-mode");
       updateSettingsButtonState();
@@ -8354,28 +10412,33 @@
     }
 
     function getMobileClassificationState(imageId) {
+      const file = getMobileFileByImageId(imageId);
+      const redMarked = file ? isRedMarked(file) : getRedFlags().includes(imageId);
+
       if (getBest().includes(imageId)) {
-        return { status: "best", statusLabel: "베스트" };
+        return { status: "best", statusLabel: "베스트", red: redMarked };
       }
 
       if (getFavorites().includes(imageId)) {
-        return { status: "favorite", statusLabel: "1군" };
+        return { status: "favorite", statusLabel: "1군", red: redMarked };
       }
 
       if (getSecondary().includes(imageId)) {
-        return { status: "secondary", statusLabel: "2군" };
+        return { status: "secondary", statusLabel: "2군", red: redMarked };
       }
 
       if (getRejected().includes(imageId)) {
-        return { status: "rejected", statusLabel: "버림" };
+        return { status: "rejected", statusLabel: "버림", red: redMarked };
       }
 
-      return { status: "unreviewed", statusLabel: "미선별" };
+      return { status: "unreviewed", statusLabel: "미선별", red: redMarked };
     }
-
     function buildMobileStateResponse(payload = {}) {
       const token = String(payload.token || "");
       const sessionFiles = Array.isArray(payload.files) ? payload.files : [];
+      const visibleIds = new Set(visibleImageFiles.map(getImageId));
+      const selectedIds = new Set(selectedImageFiles.map(getImageId));
+      const filterIds = visibleIds.size > 0 ? visibleIds : selectedIds;
       const files = sessionFiles.map((sessionFile, index) => {
         const imageId = getMobileSessionFileImageId(sessionFile);
         const file = imageId ? getMobileFileByImageId(imageId) : null;
@@ -8394,11 +10457,12 @@
           name,
           status: classification.status,
           statusLabel: classification.statusLabel,
+          red: classification.red,
           previewUrl: `/s/${encodeURIComponent(token)}/preview/${index}?v=${version}`,
           fileUrl: `/s/${encodeURIComponent(token)}/file/${index}?v=${version}`,
           downloadUrl: `/s/${encodeURIComponent(token)}/download/${index}?v=${version}`
         };
-      });
+      }).filter((file) => file.imageId && filterIds.has(file.imageId));
       const currentIndex = Math.max(0, Math.min(Number(payload.currentIndex || 0), Math.max(0, files.length - 1)));
 
       return {
@@ -8437,20 +10501,22 @@
         return { ok: false, error: "분류할 이미지를 PC 목록에서 찾지 못했어요." };
       }
 
-      if (!["best", "favorite", "secondary", "rejected"].includes(action)) {
+      if (!["best", "favorite", "secondary", "rejected", "red"].includes(action)) {
         return { ok: false, error: "지원하지 않는 분류입니다." };
       }
 
       selectMobileImageInPc(imageId);
 
-      if (action === "best") {
+      if (action === "red") {
+        toggleRedForFiles([file]);
+      } else if (action === "best") {
         toggleBestForFiles([file]);
       } else {
         applyClassificationToFiles([file], action);
         refreshAfterClassification([file], true);
       }
 
-      updateStats();
+      scheduleStatsUpdate(0);
 
       if (fullscreenViewer.classList.contains("is-open")) {
         updateFullscreenImage();
@@ -9178,14 +11244,25 @@
 
     function refreshFilesAfterContextAction(files, shouldRender = false) {
       const selectionContext = createPostFilterSelectionContext(files);
-      updateStats();
-      renderTagList();
-      renderModelList();
+      scheduleStatsUpdate(0);
+      scheduleTagControlsRefresh();
+      scheduleModelControlsRefresh();
 
       if (shouldRender) {
-        renderGallery({ preserveScroll: true });
-        const nextImageId = restoreSelectionAfterClassification(selectionContext);
+        applyVisibleListDeltaForFiles(files);
+
+        if (visibleImageFiles.length === 0) {
+          clearActiveSelectionAfterFilter();
+          updateLastUndoContextAfterClassification(files, "");
+          scheduleClassificationGalleryRender();
+          return;
+        }
+
+        const nextImageId = visibleImageFiles.length > 0
+          ? restoreSelectionAfterClassification(selectionContext, { scroll: false })
+          : "";
         updateLastUndoContextAfterClassification(files, nextImageId);
+        scheduleClassificationGalleryRender(nextImageId);
         return;
       }
 
@@ -9193,8 +11270,8 @@
 
       const currentFile = visibleImageFiles[currentImageIndex];
       if (currentFile) {
-        renderClassificationBadges(viewerClassificationBadges, currentFile, { clickable: true, includeBest: true, includeRejected: true });
-        renderClassificationBadges(fullscreenPanelClassificationBadges, currentFile, { clickable: true, includeBest: true, includeRejected: true });
+        renderClassificationBadges(viewerClassificationBadges, currentFile, { clickable: true, includeBest: true, includeRejected: true, includeRed: true });
+        renderClassificationBadges(fullscreenPanelClassificationBadges, currentFile, { clickable: true, includeBest: true, includeRejected: true, includeRed: true });
         syncSourceTypeControls(currentFile);
         renderTagButtons(currentFile);
       }
@@ -9333,6 +11410,11 @@
 
       cardContextMenu.appendChild(createContextButton("비교 보기", () => {
         openCompareView(getCompareTargetFiles());
+      }));
+
+      cardContextMenu.appendChild(createContextButton("검색 진단 복사", async () => {
+        const copied = await copyText(createSearchDiagnosticsText(file));
+        countText.textContent = copied ? "검색 진단 정보를 복사했어요." : "검색 진단 정보 복사에 실패했어요.";
       }));
 
       cardContextMenu.appendChild(createContextButton(allBest ? "베스트 해제" : "베스트 지정", () => {
@@ -9926,7 +12008,7 @@
     }
 
     function scheduleOrientationDimensionScan() {
-      if (!selectedOrientationFilter || orientationDimensionScanBusy || orientationDimensionScanTimer) {
+      if (scanManager.paused || !selectedOrientationFilter || orientationDimensionScanBusy || orientationDimensionScanTimer) {
         return;
       }
 
@@ -9937,7 +12019,7 @@
     }
 
     async function processOrientationDimensionScan() {
-      if (orientationDimensionScanBusy || !selectedOrientationFilter) {
+      if (scanManager.paused || orientationDimensionScanBusy || !selectedOrientationFilter) {
         return;
       }
 
@@ -9951,7 +12033,7 @@
           files.forEach((file) => pendingOrientationDimensionFiles.delete(getImageId(file)));
 
           for (let index = 0; index < files.length; index += 1) {
-            if (runId !== orientationDimensionScanRun || !selectedOrientationFilter) {
+            if (scanManager.paused || runId !== orientationDimensionScanRun || !selectedOrientationFilter) {
               return;
             }
 
@@ -10066,6 +12148,9 @@
       }
       searchQuery = "";
       searchInput.value = "";
+      selectedSearchScope = "all";
+      searchScopeSelect.value = selectedSearchScope;
+      localStorage.setItem(searchScopeKey, selectedSearchScope);
       selectedImageIds.clear();
       setSelectionAnchor(null);
       currentImageIndex = 0;
@@ -10147,10 +12232,12 @@
 
       folderFilter.innerHTML = '<option value="">폴더 전체</option>';
       folderOptions.forEach((folder) => {
-        const count = selectedImageFiles.filter((file) => getSourceFolder(file) === folder.path).length;
+        const count = typeof folder.imageCount === "number"
+          ? folder.imageCount
+          : selectedImageFiles.filter((file) => getSourceFolder(file) === folder.path).length;
         const option = document.createElement("option");
         option.value = folder.path;
-        option.textContent = `${folder.name} (${count})`;
+        option.textContent = `${folder.label || folder.name} (${count})`;
         option.title = folder.path;
         folderFilter.appendChild(option);
       });
@@ -10558,11 +12645,14 @@
           imageSizeCache.set(imageId, metadata.imageSize);
           syncImageDimensionsFromSizeText(file, metadata.imageSize, "model-scan-metadata");
           promptSearchCache.set(imageId, buildMetadataSearchText(metadata));
+          updateSearchFieldsForFile(file, metadata);
         } catch {
           const imageId = getImageId(file);
           modelCache.set(imageId, "알 수 없음");
           imageSizeCache.set(imageId, "");
           promptSearchCache.set(imageId, "");
+          searchFieldCache.delete(imageId);
+          updateSearchFieldsForFile(file);
         }
 
         if (index % 10 === 0 || index === selectedImageFiles.length - 1) {
@@ -10599,7 +12689,6 @@
       card.classList.toggle("is-selected", selectedImageIds.has(imageId));
       card.classList.toggle("is-unreviewed-highlight", highlightUnreviewed && isUnreviewedFile(file));
       card.classList.toggle("is-best", isBestFile(file));
-
       renderClassificationBadges(classificationBadges, file, { clickable: true });
 
       card.querySelector(".best-badge")?.classList.toggle("is-active", isBestFile(file));
@@ -10707,6 +12796,7 @@
         return false;
       }
 
+      const totalStart = performance.now();
       const ids = files.map(getImageId);
       const undoContext = captureViewerUndoContext(type, files);
       const beforeStates = files.map(getImageState);
@@ -10716,6 +12806,7 @@
       const best = new Set(getBest());
       const targetSet = type === "favorite" ? favorites : type === "secondary" ? secondary : rejected;
       const shouldSet = !ids.every((imageId) => targetSet.has(imageId));
+      const memoryStart = performance.now();
 
       files.forEach((file) => {
         const imageId = getImageId(file);
@@ -10746,11 +12837,19 @@
         }
       });
 
+      logClassifyPerformance("update memory time", {
+        ms: Math.round(performance.now() - memoryStart),
+        type,
+        count: files.length
+      });
+      const saveStart = performance.now();
       saveFavorites([...favorites]);
       saveSecondary([...secondary]);
       saveRejected([...rejected]);
       saveBest([...best]);
+      logClassifyPerformance("save scheduling time", { ms: Math.round(performance.now() - saveStart) });
       rememberBatchAction(beforeStates, files.map(getImageState), undoContext);
+      logClassifyPerformance("classify state update total", { ms: Math.round(performance.now() - totalStart), type, count: files.length });
       return shouldSet;
     }
 
@@ -10964,8 +13063,11 @@
       return focusViewerImageById(restoredImageId, { scroll: true });
     }
 
-    function focusImageAfterVisibleListChange(imageId) {
-      if (!selectCardById(imageId, { openPanel: true, scroll: true })) {
+    function focusImageAfterVisibleListChange(imageId, options = {}) {
+      if (!selectCardById(imageId, {
+        openPanel: options.openPanel !== false,
+        scroll: options.scroll !== false
+      })) {
         clearActiveSelectionAfterFilter();
         return false;
       }
@@ -10997,7 +13099,7 @@
       return true;
     }
 
-    function restoreSelectionAfterClassification(context) {
+    function restoreSelectionAfterClassification(context, options = {}) {
       const nextImageId = getNextSelectionAfterBatchAction(context);
       logSelectionDebug("next focus after classification", {
         nextImageId,
@@ -11011,7 +13113,7 @@
         return "";
       }
 
-      focusImageAfterVisibleListChange(nextImageId);
+      focusImageAfterVisibleListChange(nextImageId, options);
       return nextImageId;
     }
 
@@ -11025,28 +13127,104 @@
       setViewerOpen(false);
     }
 
+    function scheduleClassificationGalleryRender(ensureImageId = "") {
+      if (classificationGalleryRenderTimer) {
+        clearTimeout(classificationGalleryRenderTimer);
+      }
+
+      classificationGalleryRenderTimer = setTimeout(() => {
+        classificationGalleryRenderTimer = null;
+        renderGallery({ preserveScroll: true, ensureImageId });
+
+        if (ensureImageId) {
+          scrollSelectedImageIntoView(ensureImageId);
+        }
+      }, 180);
+    }
+
+    function applyVisibleListDeltaForFiles(files) {
+      const changedIds = new Set(files.map(getImageId));
+      const favoriteSet = new Set(getFavorites());
+      const secondarySet = new Set(getSecondary());
+      const rejectedSet = new Set(getRejected());
+      const activeSearchQuery = searchQuery.trim();
+      const searchQueryVariants = activeSearchQuery ? getSearchQueryVariants() : [];
+      const searchScope = activeSearchQuery ? getSearchScope() : "all";
+      let changed = false;
+
+      visibleImageFiles = visibleImageFiles.filter((file) => {
+        const imageId = getImageId(file);
+
+        if (!changedIds.has(imageId)) {
+          return true;
+        }
+
+        const shouldKeep = fileMatchesCurrentFilters(file, {
+          favoriteSet,
+          secondarySet,
+          rejectedSet,
+          searchQueryVariants,
+          searchScope
+        });
+
+        if (!shouldKeep) {
+          changed = true;
+        }
+
+        return shouldKeep;
+      });
+
+      const nextVisibleIds = new Set(visibleImageFiles.map(getImageId));
+      selectedImageIds.forEach((imageId) => {
+        if (changedIds.has(imageId) && !nextVisibleIds.has(imageId)) {
+          selectedImageIds.delete(imageId);
+        }
+      });
+
+      return changed;
+    }
+
     function refreshAfterClassification(files, shouldRenderGallery) {
+      const totalStart = performance.now();
       const selectionContext = createPostFilterSelectionContext(files);
-      updateStats();
+      const filterStart = performance.now();
 
       if (shouldRenderGallery) {
-        renderGallery({ preserveScroll: true });
+        applyVisibleListDeltaForFiles(files);
+        logClassifyPerformance("filter update time", {
+          ms: Math.round(performance.now() - filterStart),
+          visibleCount: visibleImageFiles.length
+        });
 
         if (visibleImageFiles.length === 0) {
           setViewerOpen(false);
+          scheduleStatsUpdate(0);
+          scheduleClassificationGalleryRender();
           return;
         }
 
-        const nextImageId = restoreSelectionAfterClassification(selectionContext);
+        const nextStart = performance.now();
+        const nextImageId = restoreSelectionAfterClassification(selectionContext, { scroll: false });
+        logClassifyPerformance("next image calculation time", {
+          ms: Math.round(performance.now() - nextStart),
+          nextImageId
+        });
         updateLastUndoContextAfterClassification(files, nextImageId);
+        scheduleStatsUpdate(0);
+        scheduleClassificationGalleryRender(nextImageId);
+        logClassifyPerformance("total classify time", { ms: Math.round(performance.now() - totalStart) });
         return;
       }
 
       files.forEach(refreshCardState);
       showCurrentImage();
+      scheduleStatsUpdate(0);
+      logClassifyPerformance("total classify time", { ms: Math.round(performance.now() - totalStart) });
     }
 
     function classifyCurrentTargets(type) {
+      const totalStart = performance.now();
+      logClassifyPerformance("classify start", { type });
       const files = getClassificationTargetFiles();
 
       if (files.length === 0) {
@@ -11064,6 +13242,13 @@
         (type === "rejected" && (hideRejected || showOnlyFavorites || showOnlySecondary || showOnlyBest));
 
       refreshAfterClassification(files, shouldRenderGallery);
+      const totalMs = performance.now() - totalStart;
+      logClassifyPerformance(totalMs > 100 ? "slow classify total" : "classify total", {
+        ms: Math.round(totalMs),
+        type,
+        count: files.length,
+        deferredGalleryRender: shouldRenderGallery
+      });
     }
 
     async function trashRejectedFiles() {
@@ -11290,6 +13475,17 @@
       updateStatusBar();
     }
 
+    function scheduleStatsUpdate(delay = 80) {
+      if (statsUpdateTimer) {
+        clearTimeout(statsUpdateTimer);
+      }
+
+      statsUpdateTimer = setTimeout(() => {
+        statsUpdateTimer = null;
+        updateStats();
+      }, delay);
+    }
+
     function normalizeFolderPaths(folderPathValue = "") {
       if (Array.isArray(folderPathValue)) {
         return folderPathValue.filter(Boolean);
@@ -11341,6 +13537,16 @@
       }
     }
 
+    function setSavedFolderPaths(folderPaths) {
+      const normalizedPaths = uniqueFolderPaths(folderPaths);
+
+      clearSavedFolderKeys();
+
+      if (normalizedPaths.length > 0) {
+        localStorage.setItem(lastFolderKey, JSON.stringify(normalizedPaths));
+      }
+    }
+
     function clearSavedFolderKeys() {
       savedFolderMemoryKeys.forEach((key) => {
         localStorage.removeItem(key);
@@ -11349,8 +13555,198 @@
 
     function clearSavedFolderMemory() {
       clearSavedFolderKeys();
+      renderSavedStartFolderList();
       renderInitialEmptyState();
       countText.textContent = "저장된 폴더 기억을 초기화했습니다. 현재 열려 있는 폴더는 유지됩니다. 다음 실행부터 자동으로 폴더를 열지 않습니다.";
+    }
+
+    function createFolderManagementItem({ title, pathValue, meta, buttonText, onClick }) {
+      const item = document.createElement("div");
+      const head = document.createElement("div");
+      const titleElement = document.createElement("div");
+      const button = document.createElement("button");
+      const pathElement = document.createElement("div");
+      const metaElement = document.createElement("div");
+
+      item.className = "folder-management-item";
+      head.className = "folder-management-head";
+      titleElement.className = "folder-management-title";
+      titleElement.textContent = title;
+      titleElement.title = title;
+      button.className = "filter-button";
+      button.type = "button";
+      button.textContent = buttonText;
+      button.addEventListener("click", onClick);
+      pathElement.className = "folder-management-path";
+      pathElement.textContent = pathValue;
+      pathElement.title = pathValue;
+      metaElement.className = "folder-management-meta";
+      metaElement.textContent = meta;
+
+      head.appendChild(titleElement);
+      head.appendChild(button);
+      item.appendChild(head);
+      item.appendChild(pathElement);
+      item.appendChild(metaElement);
+      return item;
+    }
+
+    function renderOpenedFolderList() {
+      if (!openedFolderList) {
+        return;
+      }
+
+      updateOpenedFolderCounts();
+      openedFolderList.innerHTML = "";
+
+      if (openedFolders.length === 0) {
+        openedFolderList.innerHTML = '<p class="settings-note">현재 열린 폴더가 없습니다.</p>';
+        return;
+      }
+
+      getOpenedFolderOptions().forEach((folder) => {
+        openedFolderList.appendChild(createFolderManagementItem({
+          title: folder.label || folder.name,
+          pathValue: folder.path,
+          meta: `${folder.imageCount}장 · ${folder.missing ? "없음" : "정상"}`,
+          buttonText: "목록에서 제거",
+          onClick: () => removeOpenedFolder(folder.path)
+        }));
+      });
+    }
+
+    function renderSavedStartFolderList() {
+      if (!savedStartFolderList) {
+        return;
+      }
+
+      const savedFolders = getSavedFolderPaths();
+      savedStartFolderList.innerHTML = "";
+
+      if (savedFolders.length === 0) {
+        savedStartFolderList.innerHTML = '<p class="settings-note">앱 시작 시 자동으로 열 폴더가 없습니다.</p>';
+        if (clearSavedStartFoldersButton) {
+          clearSavedStartFoldersButton.disabled = true;
+        }
+        return;
+      }
+
+      if (clearSavedStartFoldersButton) {
+        clearSavedStartFoldersButton.disabled = false;
+      }
+
+      savedFolders.forEach((folderPath) => {
+        savedStartFolderList.appendChild(createFolderManagementItem({
+          title: getPathName(folderPath),
+          pathValue: folderPath,
+          meta: "앱 시작 시 자동 열림",
+          buttonText: "목록에서 제거",
+          onClick: () => removeSavedStartFolder(folderPath)
+        }));
+      });
+    }
+
+    function renderFolderManagementLists() {
+      renderOpenedFolderList();
+      renderSavedStartFolderList();
+    }
+
+    function removeSavedStartFolder(folderPath) {
+      const ok = confirm(`${getPathName(folderPath)} 폴더를 저장된 시작 폴더 목록에서 제거할까요?\n실제 파일은 삭제되지 않습니다.`);
+
+      if (!ok) {
+        return;
+      }
+
+      const nextFolders = getSavedFolderPaths().filter((savedPath) => getPathKey(savedPath) !== getPathKey(folderPath));
+      setSavedFolderPaths(nextFolders);
+      renderSavedStartFolderList();
+      renderInitialEmptyState();
+      countText.textContent = "저장된 시작 폴더 목록에서 제거했습니다. 실제 파일은 삭제되지 않습니다.";
+    }
+
+    function removeOpenedFolder(folderPath) {
+      const targetKey = getPathKey(folderPath);
+      const targetFolder = openedFolders.find((folder) => folder.id === targetKey);
+      const folderName = targetFolder?.name || getPathName(folderPath);
+
+      if (!targetKey) {
+        return;
+      }
+
+      const ok = confirm(`${folderName} 폴더를 현재 목록에서 제거할까요?\n실제 파일은 삭제되지 않습니다.`);
+
+      if (!ok) {
+        return;
+      }
+
+      const removedIds = new Set(
+        selectedImageFiles
+          .filter((file) => getPathKey(getSourceFolder(file)) === targetKey)
+          .map(getImageId)
+      );
+
+      selectedImageFiles = selectedImageFiles.filter((file) => getPathKey(getSourceFolder(file)) !== targetKey);
+      currentFolderPaths = currentFolderPaths.filter((pathValue) => getPathKey(pathValue) !== targetKey);
+      openedFolders = openedFolders.filter((folder) => folder.id !== targetKey);
+      SCAN_JOB_DEFINITIONS.forEach((definition) => {
+        const job = getScanJob(definition.type);
+        removedIds.forEach((imageId) => {
+          job.queue.delete(imageId);
+          job.failed.delete(imageId);
+          job.done.delete(imageId);
+          job.inProgress.delete(imageId);
+        });
+      });
+      originalIndexByImageId.clear();
+      selectedImageFiles.forEach((file, index) => {
+        file.originalIndex = index;
+        originalIndexByImageId.set(getImageId(file), index);
+      });
+
+      selectedImageIds.forEach((imageId) => {
+        if (removedIds.has(imageId)) {
+          selectedImageIds.delete(imageId);
+        }
+      });
+
+      compareFiles = compareFiles.filter((file) => !removedIds.has(getImageId(file)));
+
+      if (compareViewer.classList.contains("is-open") && compareFiles.length < 2) {
+        closeCompareView();
+      } else if (compareViewer.classList.contains("is-open")) {
+        renderCompareView();
+      }
+
+      if (selectedSourceFolder && getPathKey(selectedSourceFolder) === targetKey) {
+        selectedSourceFolder = "";
+        folderFilter.value = "";
+      }
+
+      const currentId = getCurrentImageId();
+      if (removedIds.has(currentId)) {
+        selectedImageIds.clear();
+        setSelectionAnchor(null);
+        setViewerOpen(false);
+      }
+
+      if (fullscreenViewer.classList.contains("is-open") && removedIds.has(currentId)) {
+        closeFullscreenViewer();
+      }
+
+      currentFolderLabel = getFolderLabel(currentFolderPaths);
+      currentFolderTitle = getFolderTitle(currentFolderPaths);
+      setSavedFolderPaths(currentFolderPaths);
+      renderModelFilter();
+      renderFolderFilter();
+      renderFolderManagementLists();
+      renderTagFilter();
+      renderTagList();
+      renderGallery();
+      updateScanStatusUI({ force: true });
+      updateStats();
+      scheduleAutoMobileShareStart();
+      countText.textContent = `${folderName} 폴더를 현재 목록에서 제거했습니다. 실제 파일은 삭제되지 않았습니다.`;
     }
 
     function getFolderLabel(folderPathValue) {
@@ -11360,11 +13756,16 @@
         return "폴더 없음";
       }
 
-      if (paths.length > 1) {
-        return `여러 폴더 ${paths.length}개 · 이미지 ${selectedImageFiles.length}장`;
+      if (selectedSourceFolder) {
+        const selectedFolder = getOpenedFolderOptions().find((folder) => folder.path === selectedSourceFolder);
+        return selectedFolder ? `현재 폴더: ${selectedFolder.label || selectedFolder.name}` : "현재 폴더";
       }
 
-      return paths[0].replace(/\\/g, "/").split("/").filter(Boolean).pop() || paths[0];
+      if (paths.length > 1) {
+        return `폴더 ${paths.length}개 · 전체 ${selectedImageFiles.length}장`;
+      }
+
+      return getPathName(paths[0]) || paths[0];
     }
 
     function getFolderTitle(folderPathValue) {
@@ -11378,13 +13779,15 @@
       }
 
       resetLoadedImages();
-      selectedImageFiles = normalizeLoadedImageFiles(files.filter((file) => imageTypes.includes(file.type)));
+      currentFolderPaths = uniqueFolderPaths(folderPathValue);
+      selectedImageFiles = normalizeLoadedImageFiles(files.filter((file) => imageTypes.includes(file.type)), currentFolderPaths);
       originalIndexByImageId.clear();
       selectedImageFiles.forEach((file, index) => {
         file.originalIndex = index;
         originalIndexByImageId.set(getImageId(file), index);
       });
-      currentFolderPaths = uniqueFolderPaths(folderPathValue);
+      updateSearchFieldsForFiles(selectedImageFiles);
+      rebuildOpenedFolders(currentFolderPaths, selectedImageFiles);
       currentFolderLabel = getFolderLabel(folderPathValue);
       currentFolderTitle = getFolderTitle(folderPathValue);
 
@@ -11398,7 +13801,11 @@
 
       try {
         updateLoadingText("캐시 확인 중", 0, selectedImageFiles.length);
-        await hydrateMetadataFromCache(selectedImageFiles);
+        const usedScanCacheIndex = await hydrateScanCacheIndex(selectedImageFiles);
+        if (!usedScanCacheIndex) {
+          await hydrateMetadataFromCache(selectedImageFiles);
+        }
+        await hydrateThumbnailCacheFromDisk(selectedImageFiles);
         await prepareInitialGalleryThumbnails(selectedImageFiles);
       } finally {
         setLoadingState(false);
@@ -11406,11 +13813,13 @@
 
       renderModelFilter();
       renderFolderFilter();
+      renderFolderManagementLists();
       renderModelList();
       renderTagFilter();
       renderTagList();
       renderGallery();
       prepareBackgroundPreloadQueue();
+      updateScanStatusUI({ force: true });
       scheduleBackgroundPreload(250);
       scheduleAutoMobileShareStart();
     }
@@ -11467,7 +13876,7 @@
           return;
         }
 
-        const incomingFiles = normalizeLoadedImageFiles((result.files || []).filter((file) => imageTypes.includes(file.type)));
+        const incomingFiles = normalizeLoadedImageFiles((result.files || []).filter((file) => imageTypes.includes(file.type)), incomingFolderPaths);
         const { files: mergedFiles, duplicateCount } = mergeImageFiles(selectedImageFiles, incomingFiles);
         const nextFolderPaths = uniqueFolderPaths([...currentFolderPaths, ...newFolderPaths]);
 
@@ -11778,6 +14187,16 @@
       updateMobileShareModalPosition();
     });
 
+    window.addEventListener("beforeunload", () => {
+      flushClassificationSave();
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") {
+        flushClassificationSave();
+      }
+    });
+
     function restoreGalleryScroll(scrollTop) {
       requestAnimationFrame(() => {
         mainArea.scrollTop = Math.min(scrollTop, Math.max(0, mainArea.scrollHeight - mainArea.clientHeight));
@@ -11810,7 +14229,68 @@
       };
     }
 
+    function fileMatchesCurrentFilters(file, sets = {}) {
+      const favoriteSet = sets.favoriteSet || new Set(getFavorites());
+      const secondarySet = sets.secondarySet || new Set(getSecondary());
+      const rejectedSet = sets.rejectedSet || new Set(getRejected());
+      const imageId = getImageId(file);
+
+      if (!matchesQualityFilter(file)) {
+        return false;
+      }
+
+      if (searchQuery.trim() && !fileMatchesSearch(file, {
+        queryVariants: sets.searchQueryVariants,
+        scope: sets.searchScope
+      })) {
+        return false;
+      }
+
+      if (hideRed && isRedMarked(file)) {
+        return false;
+      }
+
+      if (!matchesRedOnlyFilter(file) || !matchesTagFilter(file)) {
+        return false;
+      }
+
+      if (selectedModel && getFileModel(file) !== selectedModel) {
+        return false;
+      }
+
+      if (selectedSourceFolder && !matchesSourceFolderFilter(file)) {
+        return false;
+      }
+
+      if (selectedSizeFilter && !fileMatchesSizeFilter(file)) {
+        return false;
+      }
+
+      if (selectedOrientationFilter && !matchesOrientationFilter(file)) {
+        return false;
+      }
+
+      if (!matchesSourceTypeFilter(file)) {
+        return false;
+      }
+
+      if (showOnlyDuplicates && !duplicateGroupCache.has(imageId)) {
+        return false;
+      }
+
+      if (showOnlyUnreviewed && !isUnreviewedFile(file, favoriteSet, secondarySet, rejectedSet)) {
+        return false;
+      }
+
+      if (hideRejected && !showOnlyRejected && rejectedSet.has(imageId)) {
+        return false;
+      }
+
+      return true;
+    }
+
     function renderGallery(options = {}) {
+      const renderGalleryStartedAt = DEBUG_SEARCH_PERFORMANCE ? performance.now() : 0;
       if (renderContinuationFrameId) {
         cancelAnimationFrame(renderContinuationFrameId);
         renderContinuationFrameId = null;
@@ -11826,6 +14306,10 @@
       const favoriteSet = new Set(favorites);
       const secondarySet = new Set(secondary);
       const rejectedSet = new Set(rejected);
+      const activeSearchQuery = searchQuery.trim();
+      const searchQueryVariants = activeSearchQuery ? getSearchQueryVariants() : [];
+      const searchScope = activeSearchQuery ? getSearchScope() : "all";
+      const filterStartedAt = DEBUG_SEARCH_PERFORMANCE ? performance.now() : 0;
       updateStats();
 
       if (showOnlyRed && hideRed) {
@@ -11835,12 +14319,14 @@
 
       let filteredFiles = selectedImageFiles.filter(matchesQualityFilter);
 
-      if (searchQuery.trim()) {
-        filteredFiles = filteredFiles.filter(fileMatchesSearch);
+      if (activeSearchQuery) {
+        filteredFiles = filteredFiles.filter((file) =>
+          fileMatchesSearch(file, { queryVariants: searchQueryVariants, scope: searchScope })
+        );
       }
 
       if (hideRed) {
-        filteredFiles = filteredFiles.filter((file) => !hasRedTag(file));
+        filteredFiles = filteredFiles.filter((file) => !isRedMarked(file));
       }
 
       filteredFiles = filteredFiles.filter(matchesRedOnlyFilter);
@@ -11877,6 +14363,9 @@
         : filteredFiles;
       visibleImageFiles = sortFiles(visibleImageFiles);
       reconcileSelectionWithVisibleFiles();
+      if (DEBUG_SEARCH_PERFORMANCE) {
+        recordSearchPerformance("applyFilterMs", performance.now() - filterStartedAt);
+      }
 
       gallery.innerHTML = "";
       renderedGalleryCount = 0;
@@ -11888,13 +14377,18 @@
 
       if (selectedImageFiles.length === 0) {
         emptyBox.style.display = "block";
-        countText.textContent = "이 폴더에서는 이미지를 찾지 못했어요.";
-        emptyBox.innerHTML = `
-          <p class="empty-title">이 폴더에는 지원되는 이미지가 없습니다.</p>
-          <div class="empty-actions">
-            <button class="filter-button is-active" type="button" data-empty-action="open-folder">이미지 폴더 열기</button>
-          </div>
-        `;
+        if (currentFolderPaths.length === 0) {
+          countText.textContent = "이미지 폴더를 열어 선별을 시작하세요.";
+          renderInitialEmptyState();
+        } else {
+          countText.textContent = "이 폴더에서는 이미지를 찾지 못했어요.";
+          emptyBox.innerHTML = `
+            <p class="empty-title">이 폴더에는 지원되는 이미지가 없습니다.</p>
+            <div class="empty-actions">
+              <button class="filter-button is-active" type="button" data-empty-action="open-folder">이미지 폴더 열기</button>
+            </div>
+          `;
+        }
         if (shouldPreserveScroll) {
           restoreGalleryScroll(previousScrollTop);
         }
@@ -11944,6 +14438,16 @@
 
       if (anchorImageId && anchorTop !== null) {
         keepCardAtSameScreenPosition(anchorImageId, anchorTop);
+      }
+
+      if (DEBUG_SEARCH_PERFORMANCE) {
+        incrementSearchPerformance("renderGalleryCalls");
+        recordSearchPerformance("renderGalleryMs", performance.now() - renderGalleryStartedAt);
+        logSearchPerformance("renderGallery", {
+          totalImageCount: selectedImageFiles.length,
+          visibleImageCount: visibleImageFiles.length,
+          renderedGalleryCount
+        });
       }
     }
 
@@ -12587,7 +15091,7 @@
       viewerImage.src = getImageUrl(file);
       viewerImage.alt = file.name;
       viewerName.textContent = `${currentImageIndex + 1} / ${visibleImageFiles.length} · ${file.relativePath || file.webkitRelativePath || file.name}`;
-      renderClassificationBadges(viewerClassificationBadges, file, { clickable: true, includeBest: true, includeRejected: true });
+      renderClassificationBadges(viewerClassificationBadges, file, { clickable: true, includeBest: true, includeRejected: true, includeRed: true });
       syncSourceTypeControls(file);
       viewerSourceTypeSelect.disabled = false;
       renderTagButtons(file);
@@ -13176,6 +15680,18 @@
       scheduleSearchRender();
     });
 
+    if (!isValidSearchScope(selectedSearchScope)) {
+      selectedSearchScope = "all";
+      localStorage.setItem(searchScopeKey, selectedSearchScope);
+    }
+    searchScopeSelect.value = selectedSearchScope;
+    searchScopeSelect.addEventListener("change", () => {
+      selectedSearchScope = isValidSearchScope(searchScopeSelect.value) ? searchScopeSelect.value : "all";
+      searchScopeSelect.value = selectedSearchScope;
+      localStorage.setItem(searchScopeKey, selectedSearchScope);
+      scheduleSearchRender();
+    });
+
     thumbSizeSlider.addEventListener("input", () => {
       applyThumbSize(thumbSizeSlider.value);
       localStorage.setItem(thumbSizeKey, String(thumbSize));
@@ -13193,25 +15709,39 @@
     });
 
     clearCacheButton.addEventListener("click", async () => {
-      if (window.imageTool?.clearMetadataCache) {
-        await window.imageTool.clearMetadataCache();
-      }
+      await cleanBrokenScanCache();
+    });
 
-      if (window.imageTool?.clearThumbnailCache) {
-        await window.imageTool.clearThumbnailCache();
-      }
+    scanPauseButton.addEventListener("click", () => {
+      pauseScanning();
+    });
 
-      infoCache.clear();
-      modelCache.clear();
-      imageSizeCache.clear();
-      thumbnailUrlCache.clear();
-      promptSearchCache.clear();
-      prepareBackgroundPreloadQueue();
-      countText.textContent = "캐시를 비웠어요. 메타데이터는 백그라운드에서 다시 읽습니다.";
-      scheduleBackgroundPreload(250);
-      renderModelFilter();
-      renderModelList();
-      renderGallery({ preserveScroll: true });
+    scanResumeButton.addEventListener("click", () => {
+      resumeScanning();
+    });
+
+    scanRescanCurrentButton.addEventListener("click", () => {
+      rescanCurrentFolders();
+    });
+
+    scanRetryFailedButton.addEventListener("click", () => {
+      rescanFailedItems();
+    });
+
+    scanCleanBrokenCacheButton.addEventListener("click", async () => {
+      await cleanBrokenScanCache();
+    });
+
+    scanMetadataOnlyButton.addEventListener("click", () => {
+      rescanCurrentFolders(["metadata"]);
+    });
+
+    scanDimensionsOnlyButton.addEventListener("click", () => {
+      rescanCurrentFolders(["dimensions"]);
+    });
+
+    scanThumbnailsOnlyButton.addEventListener("click", () => {
+      rescanCurrentFolders(["thumbnail"]);
     });
 
     refreshButton.addEventListener("click", () => {
@@ -13250,6 +15780,16 @@
 
     clearSavedFolderButton.addEventListener("click", () => {
       const shouldClear = confirm("앱 시작 시 자동으로 열리는 마지막 폴더 기억을 삭제할까요? 이미지와 분류 데이터는 삭제되지 않습니다.");
+
+      if (!shouldClear) {
+        return;
+      }
+
+      clearSavedFolderMemory();
+    });
+
+    clearSavedStartFoldersButton.addEventListener("click", () => {
+      const shouldClear = confirm("저장된 시작 폴더 목록을 모두 초기화할까요? 이미지와 분류 데이터는 삭제되지 않습니다.");
 
       if (!shouldClear) {
         return;
@@ -13652,6 +16192,13 @@
           return;
         }
 
+        if (focusedFile && shortcutMatches(event, keymap.red)) {
+          event.preventDefault();
+          toggleRedForFiles([focusedFile]);
+          renderCompareView();
+          return;
+        }
+
         if (shortcutMatches(event, keymap.undo)) {
           event.preventDefault();
           undoLastAction();
@@ -13716,6 +16263,13 @@
           return;
         }
 
+        if (shortcutMatches(event, keymap.red)) {
+          event.preventDefault();
+          toggleRedForFiles(getClassificationTargetFiles());
+          updateFullscreenImage();
+          return;
+        }
+
         if (shortcutMatches(event, keymap.undo)) {
           event.preventDefault();
           undoLastAction();
@@ -13749,6 +16303,12 @@
       }
 
       if (!viewer.classList.contains("is-open")) {
+        if (shortcutMatches(event, keymap.red)) {
+          event.preventDefault();
+          toggleRedForFiles(getClassificationTargetFiles());
+          return;
+        }
+
         if (shortcutMatches(event, keymap.best)) {
           event.preventDefault();
           toggleBestForFiles(getClassificationTargetFiles());
@@ -13811,6 +16371,15 @@
         }
       }
 
+      if (shortcutMatches(event, keymap.red)) {
+        event.preventDefault();
+        toggleRedForFiles(getClassificationTargetFiles());
+        if (fullscreenViewer.classList.contains("is-open")) {
+          updateFullscreenImage();
+        }
+        return;
+      }
+
       if (shortcutMatches(event, keymap.undo)) {
         undoLastAction();
       }
@@ -13834,6 +16403,7 @@
     updateHideRedButton();
     updateRedOnlyButton();
     updateUnreviewedHighlightButton();
+    updateScanStatusUI({ force: true, skipStatusBar: true });
     updateStatusBar();
     updateCompareShortcutGuide();
     refreshMobileShareStatus();
@@ -13861,7 +16431,11 @@
         });
       }
     });
+    setInterval(() => {
+      updateScanStatusUI();
+    }, 1000);
     loadLastFolder();
   </script>
 </body>
 </html>
+

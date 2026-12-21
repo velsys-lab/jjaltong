@@ -3,8 +3,11 @@ setlocal
 cd /d "%~dp0"
 
 echo ==============================
-echo JjalTong start
+echo JjalTong developer start
 echo ==============================
+echo.
+echo This batch file is for development/testing.
+echo For normal use, run the packaged exe from GitHub Releases or dist.
 echo.
 
 if not exist "package.json" (
